@@ -477,3 +477,23 @@ EC2 콘솔의 **Elastic Block Store → 볼륨**에서 인스턴스의 루트 �
 | 사용자 표시 | `f4e80458-40e1-706...`로 일부만 표시됨 |
 
 `RunInstances`와 `TerminateInstances`가 모두 CloudTrail 이벤트 기록에 남은 것을 확인했다.
+
+## 12. 유료 전환 후 IAM 권한 확인
+
+유료 전환 후 IAM 사용자 `practice_user`의 **권한** 탭을 확인했다.
+
+직접 연결된 관리형 정책 3개:
+
+```text
+AmazonEC2FullAccess
+AWSCloudShellFullAccess
+AWSCloudTrail_ReadOnlyAccess
+```
+
+사용자 ARN:
+
+```text
+arn:aws:iam::594069950341:user/practice_user
+```
+
+정책 연결은 완료되었지만, 현재 화면의 **보안 자격 증명** 탭에는 콘솔 로그인 활성화 항목이 표시되지 않는다. 따라서 New Project 환경의 IAM 콘솔 로그인 제한은 유료 전환 후에도 계속 적용되는 것으로 기록한다. 액세스 키는 생성하지 않았다.
