@@ -83,3 +83,57 @@ aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=av
 - `available` EBS 볼륨 조회는 데이터 행이 없었다.
 
 따라서 EC2, 실습용 보안 그룹, AWS 키 페어, CloudShell 개인 키 파일을 정리했고 남은 미연결 EBS 볼륨도 확인되지 않았다.
+
+## 명령어별 목적과 출력 해설
+
+### 종료와 삭제 명령
+
+```bash
+aws ec2 terminate-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'TerminatingInstances[0].CurrentState.Name' --output text
+```
+
+EC2를 영구 종료하는 명령이다. `--instance-ids`는 삭제 대상을 정확히 지정하고, `--query`는 전체 JSON 대신 현재 상태만 뽑는다. `shutting-down`은 종료 절차가 시작된 상태이며 아직 완전히 끝났다는 뜻은 아니다.
+
+```bash
+aws ec2 wait instance-terminated --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
+```
+
+AWS가 인스턴스를 실제 `terminated`로 바꿀 때까지 기다린다. 성공해도 출력이 없는 것이 정상이다. 종료가 끝난 뒤에 보안 그룹과 볼륨을 확인해야 연결되어 있어 삭제가 실패하는 상황을 피할 수 있다.
+
+```bash
+aws ec2 delete-security-group --region ap-northeast-2 --group-id sg-0ec692fe736f64810
+```
+
+실습용 방화벽 규칙 묶음을 삭제한다. `--group-id`는 이름이 아니라 정확한 ID를 사용한다. 결과의 `Return: true`는 삭제 성공이다.
+
+```bash
+aws ec2 delete-key-pair --region ap-northeast-2 --key-name practice-key-seoul
+```
+
+AWS에 등록된 공개 키를 삭제한다. 키 페어 등록과 CloudShell의 개인 키 파일은 별개의 대상이므로 이 명령만으로 파일이 지워지지는 않는다.
+
+```bash
+rm practice-key-seoul.pem
+```
+
+CloudShell에 저장된 개인 키 파일을 삭제한다. 실습이 끝난 뒤 비밀 파일을 남겨 두지 않기 위한 명령이다. 쓰기 보호 확인이 나오면 `y`를 입력한다.
+
+```bash
+test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
+```
+
+파일이 실제로 사라졌는지 검사한다. `test -e`가 파일 존재 여부를 판단하고, `&&`는 파일이 있을 때, `||`는 없을 때 뒤의 메시지를 실행한다. 이번 출력은 `파일이 삭제되었습니다`였다.
+
+```bash
+aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+어떤 EC2에도 연결되지 않은 EBS 볼륨을 찾는다. `available` 볼륨은 인스턴스가 없어도 저장 공간 비용이 생길 수 있으므로 정리 후 반드시 확인한다. 출력 행이 없었다는 것은 미연결 볼륨이 발견되지 않았다는 뜻이다.
+
+### CloudTrail 종료 이벤트 조회 명령
+
+```bash
+aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
+```
+
+인스턴스 종료 API 기록을 찾는다. `AttributeValue=TerminateInstances`가 종료 이벤트만 고르고, `--max-results 5`는 최근 최대 5건만, `--query`는 시각·호출자·이벤트 이름만 표시한다. 이 명령은 제출 전 종료 시각과 사용자를 확인하기 위해 실행해야 한다.

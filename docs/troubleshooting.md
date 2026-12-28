@@ -60,3 +60,37 @@ test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "
 ## 6. AI API 기록의 증빙 구분
 
 새 계정 서울 실습에서 AI API 호출의 실제 출력 원문은 제공된 기록에 없다. 이전 시드니 리전의 API 응답을 서울 실습 결과로 복사하지 않았다. 따라서 API 오류나 응답을 임의로 만들지 않고, 새 계정에서 실제 호출한 출력이 생긴 뒤 이 파일에 추가해야 한다.
+
+## 7. 오류 기록에 나온 명령어의 목적
+
+### 보안 그룹 ID 재조회
+
+```bash
+aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-name,Values=3-1-practice-sg --query 'SecurityGroups[].GroupId' --output text
+```
+
+잘못 입력한 보안 그룹 ID 대신 이름으로 실제 ID를 찾는 명령이다. `--filters`는 이름이 일치하는 그룹만 찾고, `--query`는 ID만 추출하며, `--output text`는 복사하기 쉬운 한 줄로 출력한다. 이 결과로 `sg-0ec692fe736f64810`을 확인했다.
+
+### 키 페어가 있는지 확인
+
+```bash
+aws ec2 describe-key-pairs --region ap-northeast-2 --query 'KeyPairs[].KeyName' --output table
+```
+
+서울 리전에 등록된 키 이름을 조회한다. 결과가 비어 있고 오류가 없다면 명령 실패가 아니라 기존 키가 0개인 상황이다. 그래서 `create-key-pair`로 새 키를 만들었다.
+
+### 정리 후 EBS 확인
+
+```bash
+aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+종료된 인스턴스와 연결이 끊긴 채 남은 볼륨을 찾는다. `VolumeId`는 삭제 대상 식별자, `Size`는 저장 용량, `State`는 현재 상태다. 출력 데이터 행이 없으면 미연결 볼륨이 없는 것이고, 오류가 있으면 권한·리전·문법 문제를 별도로 해결해야 한다.
+
+### 개인 키 파일 존재 여부 확인
+
+```bash
+test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
+```
+
+`test -e`는 파일이 있는지 검사한다. 파일이 있으면 `&&` 뒤 메시지가 나오고, 없으면 `||` 뒤 메시지가 나온다. 삭제 후 `파일이 삭제되었습니다`가 출력되어 개인 키가 남아 있지 않음을 확인했다.

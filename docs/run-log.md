@@ -199,3 +199,177 @@ aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=av
 ```
 
 종료 요청은 `shutting-down`, 대기 명령은 출력 없이 성공, 보안 그룹과 키 페어는 `Return: true`, 개인 키 확인은 `파일이 삭제되었습니다`, 미연결 EBS 조회는 행 없음이었다.
+
+## 12. 명령어별 목적과 사용 방법
+
+아래는 이 문서에 등장한 명령어를 초보자 기준으로 다시 설명한 내용이다. AWS CLI 명령은 AWS 서비스를 조회하거나 변경하고, `ssh`, `curl`, `chmod`, `rm`, `test`는 컴퓨터나 원격 서버를 다루는 일반 명령이다.
+
+### 계정과 네트워크 확인 명령
+
+```bash
+aws sts get-caller-identity
+```
+
+- `aws`: AWS CLI 프로그램을 실행한다.
+- `sts`: 현재 로그인 신원을 확인하는 AWS Security Token Service를 선택한다.
+- `get-caller-identity`: 현재 명령을 실행하는 계정 번호와 역할 ARN을 조회한다.
+- 목적: 여러 AWS 계정을 오가며 실수하지 않도록 작업 시작 전에 계정을 확인한다.
+- 출력 읽기: `Account`가 `161987605390`인지, `Arn`에 `AccountFullAccessRole`이 있는지 확인한다.
+
+```bash
+aws ec2 describe-vpcs --region ap-northeast-2 --query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}' --output table
+```
+
+기본 VPC 목록을 조회한다. `--region`은 서울 리전을 지정하고, `--query`는 긴 JSON 중 VPC ID·기본 여부·CIDR만 고르며, `--output table`은 표로 보여 준다. `Default=True`는 AWS가 기본으로 만든 VPC라는 뜻이고 `172.31.0.0/16`은 VPC 내부 주소 범위다.
+
+```bash
+aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa --query 'Subnets[].{SubnetId:SubnetId,AZ:AvailabilityZone,Cidr:CidrBlock,PublicIP:MapPublicIpOnLaunch}' --output table
+```
+
+지정한 VPC 안의 서브넷을 조회한다. `--filters`는 다른 VPC의 서브넷을 제외하고, `AZ`는 가용 영역, `Cidr`는 서브넷 주소 범위, `PublicIP`는 새 인스턴스에 공인 IP를 자동으로 붙일 수 있는지를 뜻한다. `PublicIP=True`인 서브넷을 선택한 이유는 외부 HTTP 접속을 확인해야 했기 때문이다.
+
+```bash
+aws ssm get-parameter --region ap-northeast-2 --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --query 'Parameter.Value' --output text
+```
+
+SSM Parameter Store에서 AWS가 관리하는 최신 Amazon Linux 2023 AMI ID를 가져온다. `--name`은 AWS가 정해 둔 파라미터 경로이고, `--output text`는 AMI ID만 한 줄로 출력한다. 목적은 오래되거나 다른 리전의 AMI ID를 임의로 사용하지 않는 것이다.
+
+### 키 페어와 파일 권한 명령
+
+```bash
+aws ec2 describe-key-pairs --region ap-northeast-2 --query 'KeyPairs[].KeyName' --output table
+```
+
+서울 리전에 이미 등록된 키 페어 이름을 확인한다. 행이 없고 오류도 없으면 기존 키가 없는 것이므로 새 키를 만들 수 있다.
+
+```bash
+aws ec2 create-key-pair --region ap-northeast-2 --key-name practice-key-seoul --query 'KeyMaterial' --output text > practice-key-seoul.pem
+```
+
+새 키 페어를 만들고 SSH 개인 키를 파일에 저장한다. `--key-name`은 AWS에 등록할 키 이름, `KeyMaterial`은 한 번만 반환되는 개인 키 내용, `>`는 화면 대신 파일로 저장하는 셸 기능이다. 개인 키는 다시 다운로드할 수 없으므로 이때 파일로 저장해야 한다. 파일 내용은 화면·문서·GitHub에 복사하면 안 된다.
+
+```bash
+chmod 400 practice-key-seoul.pem
+```
+
+`chmod`는 Linux 파일 권한을 바꾼다. 숫자 `400`은 소유자에게 읽기 권한만 주고 다른 사용자에게는 권한을 주지 않는다. SSH가 개인 키를 다른 사용자가 읽을 수 있다고 판단해 접속을 거부하는 문제를 막기 위해 실행한다. 성공해도 출력이 없는 것이 정상이다.
+
+### 보안 그룹과 IP 제한 명령
+
+```bash
+aws ec2 create-security-group --region ap-northeast-2 --group-name 3-1-practice-sg --description "3-1 practice security group" --vpc-id vpc-0ee5430fcae0981fa --query 'GroupId' --output text
+```
+
+지정한 VPC에 실습 전용 보안 그룹을 만든다. `--group-name`은 사람이 읽는 이름, `--description`은 용도 설명, `--vpc-id`는 그룹이 속할 VPC다. 결과의 `sg-...` 값은 이후 규칙 추가와 삭제에 사용하는 실제 식별자다.
+
+```bash
+curl -s https://checkip.amazonaws.com
+```
+
+현재 CloudShell 컴퓨터가 인터넷에서 보이는 공인 IPv4를 확인한다. `curl`은 웹 주소에 요청하고 `-s`는 불필요한 진행 표시를 숨긴다. 출력 `43.203.146.76`을 `/32`와 함께 사용해 SSH를 본인 주소 한 곳으로 제한했다.
+
+```bash
+GROUP_ID=$(aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-name,Values=3-1-practice-sg --query 'SecurityGroups[0].GroupId' --output text); aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 22 --cidr 43.203.146.76/32
+```
+
+앞부분은 보안 그룹 이름으로 ID를 찾아 `GROUP_ID` 변수에 저장한다. 세미콜론 뒤 명령은 그 ID에 인바운드 규칙을 추가한다. `tcp` 22번 포트는 SSH이고 `/32`는 단일 IPv4 주소를 뜻한다. 목적은 인터넷 전체에 SSH를 공개하지 않는 것이다.
+
+```bash
+aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 80 --cidr 0.0.0.0/0
+```
+
+TCP 80번 HTTP 포트를 모든 IPv4 주소(`0.0.0.0/0`)에 연다. 웹 페이지는 외부에서 확인해야 하므로 80번은 공개했지만, 관리용 SSH 22번은 공개하지 않았다.
+
+### 인스턴스 생성과 접속 명령
+
+```bash
+SUBNET_ID=$(aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa --query 'Subnets[0].SubnetId' --output text); aws ec2 run-instances --region ap-northeast-2 --image-id ami-0cf9372f49658108b --instance-type t3.micro --key-name practice-key-seoul --security-group-ids "$GROUP_ID" --subnet-id "$SUBNET_ID" --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=3-1-practice}]' --query 'Instances[0].InstanceId' --output text
+```
+
+앞부분은 사용할 서브넷 ID를 `SUBNET_ID`에 저장한다. `run-instances`가 실제 EC2를 만든다. `--image-id`는 운영체제, `--instance-type`은 서버 크기, `--key-name`은 SSH 키, `--security-group-ids`는 방화벽 규칙, `--subnet-id`는 네트워크 위치, `--associate-public-ip-address`는 외부 IPv4 자동 할당, `--tag-specifications`는 콘솔 식별용 이름이다. `Instances[0].InstanceId`만 출력해 새 인스턴스 ID를 바로 기록했다.
+
+```bash
+aws ec2 describe-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'Reservations[0].Instances[0].{State:State.Name,PublicIP:PublicIpAddress,PrivateIP:PrivateIpAddress,Subnet:SubnetId}' --output table
+```
+
+생성된 인스턴스의 상태와 주소를 확인한다. `State`는 실행 상태, `PublicIP`는 인터넷 주소, `PrivateIP`는 VPC 내부 주소, `Subnet`은 배치된 서브넷이다. `running`과 공인 IP가 있어야 SSH와 외부 HTTP를 진행할 수 있다.
+
+```bash
+ssh -i practice-key-seoul.pem -o StrictHostKeyChecking=no ec2-user@13.125.101.34 'sudo dnf install -y nginx && sudo systemctl enable --now nginx && curl -I http://localhost'
+```
+
+`ssh`는 원격 Linux에 접속한다. `-i`는 개인 키, `StrictHostKeyChecking=no`는 최초 호스트 지문 질문을 생략, `ec2-user@...`는 Amazon Linux 기본 사용자와 주소다. 작은따옴표 안의 명령은 EC2 안에서 실행된다. `dnf install -y nginx`는 Nginx를 설치하고, `systemctl enable --now nginx`는 지금 시작하면서 재부팅 후에도 자동 시작하게 하며, `curl -I`는 본문 없이 HTTP 헤더만 확인한다. `HTTP/1.1 200 OK`는 서버가 정상 응답했다는 뜻이다.
+
+```bash
+curl -I http://13.125.101.34
+```
+
+CloudShell에서 인스턴스 외부 주소로 HTTP HEAD 요청을 보낸다. 내부 `localhost`가 아니라 외부 주소로도 `200 OK`를 확인해야 인터넷 게이트웨이·라우팅·보안 그룹 80번·Nginx가 연결되어 있음을 알 수 있다.
+
+### 보너스와 감사 기록 명령
+
+```bash
+aws ec2 stop-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'StoppingInstances[0].CurrentState.Name' --output text
+aws ec2 wait instance-stopped --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
+aws ec2 start-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'StartingInstances[0].CurrentState.Name' --output text
+aws ec2 wait instance-running --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
+```
+
+`stop-instances`는 서버를 끄지만 인스턴스와 EBS를 보존한다. `wait instance-stopped`는 완전히 꺼질 때까지 기다린다. `start-instances`는 다시 켜고 `wait instance-running`은 실행 상태까지 기다린다. `wait` 성공 시 출력이 없는 것이 정상이다. 이 과정을 통해 프라이빗 IP는 유지되고 자동 공인 IP는 바뀌는지 확인했다.
+
+```bash
+curl -I http://52.79.177.42
+```
+
+재시작 후 새 공인 IP로 HTTP를 다시 확인한다. `200 OK`면 IP가 바뀐 뒤에도 Nginx 서비스가 정상임을 뜻한다.
+
+```bash
+aws cloudtrail describe-trails --region ap-northeast-2 --query 'trailList[].{Name:Name,HomeRegion:HomeRegion,LogFileValidation:LogFileValidationEnabled}' --output table
+```
+
+별도로 만든 CloudTrail 트레일 구성을 조회한다. 표가 비면 별도 트레일이 없다는 뜻이며, 아래 기본 이벤트 기록 조회와는 다른 개념이다.
+
+```bash
+aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=RunInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
+```
+
+CloudTrail에서 EC2 생성 API인 `RunInstances` 이벤트를 검색한다. `Time`은 기록 시각, `User`는 호출 세션, `Event`는 작업 이름이다. `StopInstances`, `StartInstances`, `TerminateInstances`로 바꾸면 각각 중지·시작·종료 기록을 찾을 수 있다.
+
+### 정리 명령
+
+```bash
+aws ec2 terminate-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'TerminatingInstances[0].CurrentState.Name' --output text
+```
+
+인스턴스를 영구 종료한다. `stop`과 달리 되돌릴 수 없으므로 캡처와 로그를 모두 저장한 뒤 마지막에 실행한다. `shutting-down`은 종료가 시작되었다는 뜻이다.
+
+```bash
+aws ec2 wait instance-terminated --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
+```
+
+실제 `terminated`가 될 때까지 기다린다. 이 명령이 성공해야 연결된 네트워크 인터페이스가 사라져 보안 그룹을 삭제할 수 있다.
+
+```bash
+aws ec2 delete-security-group --region ap-northeast-2 --group-id sg-0ec692fe736f64810
+```
+
+실습용 보안 그룹을 삭제한다. `Return: true`는 성공이다. 기본 보안 그룹은 AWS 기본 자원이므로 삭제 대상이 아니다.
+
+```bash
+aws ec2 delete-key-pair --region ap-northeast-2 --key-name practice-key-seoul
+```
+
+AWS에 저장된 키 페어 등록을 삭제한다. 이 명령은 CloudShell의 개인 키 파일을 지우지 않으므로 `rm`을 별도로 실행해야 한다.
+
+```bash
+rm practice-key-seoul.pem
+test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
+```
+
+`rm`은 개인 키 파일을 삭제한다. 쓰기 보호 확인이 나오면 `y`를 입력한다. `test -e`는 파일 존재 여부를 검사하고, `&&`와 `||`는 검사 결과에 따라 메시지를 출력한다.
+
+```bash
+aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+종료 후 연결되지 않고 남은 EBS 볼륨을 검색한다. 표에 행이 없으면 `available` 상태의 미연결 볼륨이 없는 것이다. 행이 있으면 볼륨 ID와 크기를 확인한 뒤 비용 발생 여부를 검토해야 한다.
