@@ -14,6 +14,10 @@ IAM에 필요한 권한이 있어도 AWS Organizations의 SCP가 요청을 명�
 
 관리 계정에서 `AdvancedModeRegionRestrictionSecurityControlPolicy`의 `RegionFloor` 허용 목록에 `ap-northeast-2`를 추가하고 저장했다. 새 계정에 다시 로그인한 뒤 CloudShell과 EC2 조회가 정상 동작했다.
 
+### 조치의 목적
+
+SCP는 IAM 권한보다 상위에서 조직 전체 요청을 제한한다. 따라서 새 IAM 정책을 계속 추가하는 것으로는 해결되지 않는다. `ap-northeast-2`를 허용 목록에 넣은 이유는 모든 실습 자원을 서울 리전에 만들기 위해서다. 정책 저장 후 같은 리전에서 다시 조회해 오류가 사라졌는지 확인한 것이 조치 검증이다.
+
 ## 2. 보안 그룹 ID를 잘못 입력한 오류
 
 ```text
@@ -29,6 +33,10 @@ aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-na
 
 실제 ID `sg-0ec692fe736f64810`을 확인한 뒤 `GROUP_ID` 변수에 저장하여 SSH 규칙을 다시 추가했다.
 
+### 명령어 풀이
+
+`aws ec2 describe-security-groups`는 보안 그룹을 조회하고, `--filters Name=group-name,Values=...`는 사람이 기억하기 쉬운 이름으로 대상을 좁힌다. `--query 'SecurityGroups[].GroupId'`는 ID만 선택하고 `--output text`는 복사하기 쉬운 일반 텍스트로 출력한다. 이 조회를 먼저 한 이유는 잘못된 ID로 다시 규칙을 추가하는 일을 막기 위해서다.
+
 ## 3. 키 페어 목록이 비어 있었던 상황
 
 ```bash
@@ -37,9 +45,17 @@ aws ec2 describe-key-pairs --region ap-northeast-2 --query 'KeyPairs[].KeyName' 
 
 오류 없이 데이터 행이 없었다. 명령 실패가 아니라 서울 리전에 기존 키 페어가 없다는 뜻이다. 새 키 페어 `practice-key-seoul`을 생성하고 개인 키를 CloudShell 파일로 저장했다.
 
+### 명령어 풀이
+
+`describe-key-pairs`는 키를 삭제하거나 만들지 않는 읽기 전용 명령이다. 표의 헤더만 있고 데이터 행이 없으면 조회 성공 후 결과가 0개인 것이다. 이 결과를 확인한 뒤에만 `create-key-pair`를 실행해야 이미 같은 이름의 키가 있다는 `InvalidKeyPair.Duplicate` 오류를 피할 수 있다.
+
 ## 4. 조회 결과가 비어 있었던 상황
 
 EC2가 아직 없을 때 `describe-instances` 결과가 비어 있었고, 정리 후 `available` EBS 볼륨 조회도 비어 있었다. 오류 문구 없이 셸 프롬프트가 돌아오면 조회 대상이 0개일 수 있다. `AccessDenied`나 `Invalid...` 오류가 있는지 함께 확인해야 한다.
+
+### 명령어 풀이
+
+`describe-instances`와 `describe-volumes`의 `describe`는 현재 상태를 읽는 동사다. `--filters`는 조회 범위를 좁히고, `--query`는 필요한 열만 뽑으며, `--output table`은 표로 표시한다. 데이터가 없다는 결과는 `0개`이고, 오류 메시지가 있다는 결과는 권한·리전·식별자 문제이므로 서로 다르게 처리해야 한다.
 
 ## 5. 개인 키 삭제 확인 질문
 
@@ -52,6 +68,10 @@ rm: remove write-protected regular file 'practice-key-seoul.pem'?
 ```bash
 test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
 ```
+
+### 명령어 풀이
+
+`rm`은 파일을 삭제하는 명령이며, 개인 키를 더 이상 사용할 필요가 없을 때만 실행한다. `test -e`는 삭제 후 파일 존재 여부를 확인하는 안전 검증이다. `&&`는 앞의 검사가 성공했을 때, `||`는 실패했을 때 실행하므로 파일이 남았는지 초보자도 메시지로 알 수 있다.
 
 ```text
 파일이 삭제되었습니다
