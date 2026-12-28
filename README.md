@@ -39,6 +39,7 @@ arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control
 
 - [실행 기록](docs/run-log.md)
 - [새 계정 3-1 상세 실행 가이드](docs/3-1-new-account-complete-guide.md)
+- [초보자용 AWS·컴퓨터 용어집](docs/beginner-glossary.md)
 - [정리 체크리스트](docs/cleanup-checklist.md)
 - [오류 및 조치 기록](docs/troubleshooting.md)
 
