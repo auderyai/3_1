@@ -21,6 +21,10 @@ aws sts get-caller-identity
 
 `Account`는 새 계정 번호이고 `Arn`은 현재 프로젝트 역할 세션의 ARN이다. 이 출력은 작업 대상 계정과 역할을 확인하는 증거다.
 
+### 명령어 상세 해설
+
+`aws sts get-caller-identity`는 리소스를 만들기 전에 현재 AWS 로그인 신원을 확인하는 명령이다. `aws`는 AWS CLI, `sts`는 신원 토큰 서비스, `get-caller-identity`는 현재 호출자의 계정과 역할을 뜻한다. 이 명령을 먼저 입력한 이유는 여러 계정 중 잘못된 계정에서 EC2를 만들면 다른 계정에 자원이 생기기 때문이다. `Account`는 계정 번호, `UserId`는 역할 세션 식별자, `Arn`은 실제 호출 주체의 전체 주소다. 이번 결과에서 `161987605390`과 `AccountFullAccessRole`을 확인했으므로 올바른 새 계정에서 작업하고 있음을 알 수 있다. 이 명령은 조회만 하므로 자원을 만들거나 삭제하지 않는다.
+
 ## 2. 조직 SCP 오류와 조치
 
 처음에는 서울 리전의 CloudShell과 EC2 API가 조직 SCP에 의해 차단되었다.
@@ -31,6 +35,10 @@ arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control_policy/p
 ```
 
 관리 계정에서 `AdvancedModeRegionRestrictionSecurityControlPolicy`의 `RegionFloor` 허용 목록을 확인하고 `ap-northeast-2`를 추가했다. 이후 새 계정에 다시 로그인하자 서울 리전 CloudShell과 EC2 조회가 정상 동작했다.
+
+### 오류와 조치의 의미
+
+`explicit deny in a service control policy`는 단순히 IAM 정책이 부족하다는 뜻이 아니다. AWS Organizations의 SCP가 조직 전체에서 금지한 요청이라는 뜻이다. SCP는 IAM 권한이 충분해도 최종적으로 요청을 막을 수 있다. 오류의 정책 ARN에서 조직 관리 계정 `085293014868`과 정책 ID `p-h5h1jq2z`를 확인했다. 관리 계정에서 `aws:RequestedRegion` 허용 배열에 `ap-northeast-2`를 추가한 목적은 서울 리전 요청만 허용하는 것이었다. 정책을 바꾼 뒤 `aws sts get-caller-identity`와 EC2 조회를 다시 실행해 오류가 사라졌는지 검증했다.
 
 ## 3. VPC와 서브넷 확인
 
@@ -48,6 +56,12 @@ aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vp
 ```
 
 조회된 서브넷 중 사용한 서브넷은 `subnet-06b64f44ae3afd3e99`이며 `PublicIP=True`였다. 퍼블릭 IP 자동 할당과 기본 VPC의 인터넷 경로를 이용하기 위해 이 서브넷을 선택했다.
+
+### 명령어 상세 해설
+
+`aws ec2 describe-vpcs`에서 `describe`는 AWS 자원을 읽는다는 뜻이고, `--region ap-northeast-2`는 서울만 조회하게 한다. `--query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}'`는 긴 JSON에서 VPC ID·기본 VPC 여부·주소 범위만 골라 새 표의 열로 이름을 붙인다. `--output table`은 사람이 읽기 쉬운 표 출력이다. `Default=True`는 AWS가 자동으로 만든 VPC라는 뜻이고 `172.31.0.0/16`은 내부에서 사용할 전체 IP 범위다.
+
+`aws ec2 describe-subnets`는 VPC보다 작은 네트워크 구역인 서브넷을 확인한다. `--filters Name=vpc-id,Values=...`는 지정한 VPC에 속한 서브넷만 남긴다. `AvailabilityZone`은 실제 장애 분리 위치, `CidrBlock`은 서브넷 주소 범위, `MapPublicIpOnLaunch`는 인스턴스 생성 시 공인 IP를 자동 할당하는 설정이다. `PublicIP=True`인 서브넷을 선택한 이유는 외부에서 Nginx에 접속해야 했기 때문이다.
 
 ## 4. AMI와 키 페어
 
@@ -74,6 +88,12 @@ chmod 400 practice-key-seoul.pem
 
 개인 키의 내용은 기록하지 않았다.
 
+### 명령어 상세 해설
+
+`aws ssm get-parameter`는 AWS Systems Manager Parameter Store에서 값을 읽는다. 여기서는 AWS가 관리하는 `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64` 경로에서 서울용 최신 Amazon Linux 2023 AMI ID를 가져왔다. `--query 'Parameter.Value'`는 파라미터의 값만 골라 `ami-0cf9372f49658108b`만 출력하게 한다. AMI는 운영체제 디스크의 원본이므로 정확한 ID가 필요하다.
+
+`aws ec2 describe-key-pairs`는 서울 리전에 기존 키 이름이 있는지 먼저 확인한다. 결과가 비어 있으면 오류가 아니라 기존 키가 없다는 뜻이다. `aws ec2 create-key-pair`는 공개 키를 AWS에 등록하고 개인 키 내용(`KeyMaterial`)을 생성 직후 한 번만 반환한다. `> practice-key-seoul.pem`은 그 민감한 내용을 화면에 표시하지 않고 파일로 저장하는 셸 문법이다. `chmod 400`은 파일 소유자만 읽도록 제한한다. 개인 키 권한이 넓으면 SSH가 `UNPROTECTED PRIVATE KEY FILE` 오류로 접속을 거부할 수 있으므로 반드시 실행한다.
+
 ## 5. 보안 그룹과 SSH 출처
 
 ```bash
@@ -99,6 +119,14 @@ aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GR
 
 포트 22는 `/32`로 단일 주소만 허용했고, 포트 80은 외부 HTTP 확인을 위해 모든 IPv4에서 허용했다.
 
+### 명령어 상세 해설
+
+`create-security-group`은 VPC 안에 가상 방화벽 묶음을 만든다. `--group-name`은 이름, `--description`은 사람이 읽는 용도, `--vpc-id`는 소속 네트워크다. `--query 'GroupId' --output text`를 사용한 이유는 생성 결과 전체 JSON 대신 이후 명령에 필요한 `sg-0ec692fe736f64810`만 받기 위해서다.
+
+`curl -s https://checkip.amazonaws.com`에서 `curl`은 웹 주소에 HTTP 요청을 보내고, `-s`는 진행 표시를 숨긴다. 출력 `43.203.146.76`은 EC2 주소가 아니라 현재 CloudShell이 인터넷에서 보이는 출발지 주소다. 이 주소를 SSH 규칙에 사용했다.
+
+`GROUP_ID=$(...)`는 괄호 안 명령의 출력을 `GROUP_ID`라는 셸 변수에 저장한다. 이름으로 ID를 다시 조회한 이유는 긴 보안 그룹 ID를 손으로 입력하다가 오타를 내지 않기 위해서다. `authorize-security-group-ingress`는 외부에서 들어오는 규칙을 추가한다. `--protocol tcp --port 22`는 SSH, `--cidr 43.203.146.76/32`는 그 주소 하나만 허용한다. 두 번째 규칙의 `--port 80 --cidr 0.0.0.0/0`은 웹 접속 확인을 위해 모든 IPv4에 HTTP를 공개한다.
+
 ## 6. EC2 생성과 SSH 접속
 
 ```bash
@@ -119,6 +147,12 @@ aws ec2 describe-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1
 PrivateIP    PublicIP       State    Subnet
 172.31.4.63  13.125.101.34  running  subnet-06b64f44ae3afd3e99
 ```
+
+### 명령어 상세 해설
+
+이 한 줄은 먼저 `describe-subnets`로 서브넷 ID를 찾아 `SUBNET_ID` 변수에 저장한 다음, 세미콜론(`;`) 뒤에서 `run-instances`를 실행한다. `run-instances`는 실제 EC2를 만드는 명령이다. `--image-id`는 운영체제, `--instance-type t3.micro`는 실습용 서버 크기, `--key-name`은 SSH 키, `--security-group-ids`는 방화벽, `--subnet-id`는 네트워크 위치를 지정한다. `--associate-public-ip-address`는 외부 접속용 공인 IPv4를 요청하고, `--tag-specifications`는 콘솔에서 `3-1-practice`라는 이름으로 찾게 한다. `--query 'Instances[0].InstanceId' --output text`는 생성된 인스턴스 ID만 출력한다.
+
+`describe-instances`는 만든 뒤 상태를 검증하는 조회 명령이다. `State=running`이어야 서버가 켜진 것이고, `PublicIP`는 인터넷 접속 주소, `PrivateIP`는 VPC 내부 주소, `Subnet`은 배치 위치다. 결과의 `13.125.101.34`는 이후 SSH와 첫 HTTP 테스트에 사용했다.
 
 ## 7. Nginx 설치와 HTTP 응답
 
@@ -142,6 +176,12 @@ Server: nginx/1.30.8
 
 내부와 외부 모두 `200 OK`를 확인했다. 이는 Nginx, 퍼블릭 IP, 인터넷 경로, 보안 그룹 포트 80이 정상 작동했음을 뜻한다.
 
+### 명령어 상세 해설
+
+`ssh`는 암호화된 원격 터미널 연결을 만든다. `-i practice-key-seoul.pem`은 접속 증명에 사용할 개인 키, `-o StrictHostKeyChecking=no`는 첫 접속 때 호스트 지문 질문을 생략하는 옵션, `ec2-user@13.125.101.34`는 Amazon Linux 기본 사용자와 공인 IP다. 작은따옴표 안의 세 명령은 EC2 내부에서 차례로 실행된다. `sudo dnf install -y nginx`는 Nginx 패키지를 설치하고 `-y`는 확인 질문에 자동 동의한다. `sudo systemctl enable --now nginx`는 지금 서비스를 시작하고 재부팅 때도 자동 시작하도록 등록한다. `curl -I http://localhost`의 `-I`는 본문 대신 HTTP 헤더만 요청한다. `HTTP/1.1 200 OK`는 웹 서버가 정상 페이지를 반환했다는 뜻이다.
+
+두 번째 `curl -I http://13.125.101.34`는 CloudShell에서 외부 공인 IP로 요청한다. 내부 localhost 테스트만 성공하면 Nginx 자체만 확인한 것이므로, 외부 테스트를 추가해 인터넷 게이트웨이·라우팅·보안 그룹 80번·공인 IP 경로까지 확인했다.
+
 ## 8. 보너스 과제
 
 ```bash
@@ -164,6 +204,10 @@ Server: nginx/1.30.8
 
 프라이빗 IP와 인스턴스·EBS는 남았고, 자동 할당 공인 IP는 중지 때 사라졌다가 재시작 때 새 주소로 바뀌었다.
 
+### 명령어 상세 해설
+
+`stop-instances`는 인스턴스를 끄지만 삭제하지 않는다. 따라서 EBS와 프라이빗 네트워크 정보는 보존된다. `wait instance-stopped`는 상태가 실제 `stopped`가 될 때까지 기다리며 성공해도 출력이 없다. `start-instances`는 같은 인스턴스를 다시 켜고 `wait instance-running`은 실행 상태가 될 때까지 기다린다. 중지 전후의 IP를 비교하려고 `describe-instances`를 다시 조회했다. 자동 할당 공인 IP는 중지 때 반환되므로 `None`이 되고, 다시 시작하면 새 주소가 부여된다. 프라이빗 IP가 그대로인 것은 VPC 내부 주소가 유지되었기 때문이다. 마지막 `curl -I http://52.79.177.42`는 새 공인 IP가 실제로 Nginx에 연결되는지 검증한다.
+
 ## 9. CloudTrail 확인
 
 ```bash
@@ -180,11 +224,19 @@ aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes Attribu
 
 `RunInstances`는 `2026-12-28T03:06:34+00:00`, `StopInstances`는 `2026-12-28T03:09:56+00:00`, `StartInstances`는 `2026-12-28T03:12:32+00:00`에 기록되었다. 사용자 표시는 모두 `f4e80458-40e1-706c-50ef-53d6a3cbce44`였다.
 
+### 명령어 상세 해설
+
+`describe-trails`는 계정에 별도로 만든 CloudTrail 저장 트레일이 있는지 확인한다. 결과가 비어 있어도 기본 이벤트 기록 조회가 불가능하다는 뜻은 아니다. `lookup-events`는 최근 이벤트 기록에서 API 이름을 검색한다. `--lookup-attributes AttributeKey=EventName,AttributeValue=RunInstances`는 생성 이벤트만 고르고, `--max-results 5`는 최대 5건, `--query`는 `EventTime`, `Username`, `EventName`만 추출한다. 같은 구조에서 `RunInstances`를 `StopInstances`, `StartInstances`, `TerminateInstances`로 바꾸면 각각 중지·시작·종료 기록을 조회할 수 있다. `Time`은 UTC 시각이고 `User`는 호출 세션 식별자다.
+
 ## 10. AI API 호출 기록
 
 새 계정 서울 리전 실습에서 AI API 호출을 실행했다는 출력 원문은 제공된 기록에 포함되어 있지 않다. 이전 시드니 리전 보고서의 API 호출 내용을 서울 실습 결과처럼 복사하지 않았다.
 
 과제 제출 전에는 새 계정의 인스턴스 안에서 실제로 API를 호출한 뒤 선택한 서비스, 모델, 환경변수 이름, 응답 상태 코드, 응답 본문 원문, 사용 후 키 제거 결과를 이 절에 추가해야 한다. API 키 값은 이 파일에 직접 기록하지 않는다.
+
+### 명령어를 기록할 때의 실행 원칙
+
+AI API 호출에는 보통 `export AI_API_KEY='실제 키'`처럼 환경변수를 설정하고, `curl`의 헤더에서 `${AI_API_KEY}`를 참조한다. 키를 명령어·코드·문서에 직접 쓰지 않는 이유는 셸 기록과 Git 저장소에 비밀 값이 남을 수 있기 때문이다. 호출 뒤에는 `unset AI_API_KEY`로 현재 셸의 키를 제거하고, `echo`로 키 값 자체가 아니라 설정 여부만 확인한다. 이 서울 실습에는 실제 AI API 출력 원문이 제공되지 않았으므로 명령과 응답을 추정해 채우지 않았다.
 
 ## 11. 정리
 
@@ -199,6 +251,10 @@ aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=av
 ```
 
 종료 요청은 `shutting-down`, 대기 명령은 출력 없이 성공, 보안 그룹과 키 페어는 `Return: true`, 개인 키 확인은 `파일이 삭제되었습니다`, 미연결 EBS 조회는 행 없음이었다.
+
+### 명령어 상세 해설
+
+`terminate-instances`는 `stop-instances`와 달리 EC2를 영구 종료하므로 증빙을 모두 저장한 뒤 마지막에 실행한다. `shutting-down`은 종료 시작 알림이다. `wait instance-terminated`는 완전 종료까지 기다리고 성공 시 출력이 없다. `delete-security-group`은 실습용 보안 그룹을 삭제하며 `Return: true`가 성공 표시다. `delete-key-pair`는 AWS에 등록된 공개 키를 삭제하고, `rm practice-key-seoul.pem`은 CloudShell에 남은 개인 키 파일을 삭제한다. 쓰기 보호 질문이 나오면 `y`를 입력한다. `test -e ... && ... || ...`는 파일이 실제로 남았는지 검사하는 셸 조건문이다. 마지막 `describe-volumes --filters Name=status,Values=available`은 어느 인스턴스에도 연결되지 않은 EBS가 남았는지 확인한다. 표에 행이 없으면 미연결 볼륨이 없는 것이고, 행이 있으면 볼륨 ID와 크기를 확인해야 한다.
 
 ## 12. 명령어별 목적과 사용 방법
 
