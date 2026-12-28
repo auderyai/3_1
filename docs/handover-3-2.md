@@ -1,251 +1,236 @@
-# 3 2 작업 인수인계서
+# 3 2 웹 서비스 공개 작업 인수인계서
 
-## 문서 목적
+## 인수인계 목적
 
-이 문서는 3-1 작업을 마친 뒤 새 프로젝트에서 3-2 작업을 시작하는 사람에게 현재 상태와 다음 작업 순서를 전달하기 위한 인수인계서다. 3-1에서 사용한 계정과 자원은 이미 정리되었으므로, 3-2에서는 새 프로젝트와 새 리소스를 기준으로 확인해야 한다.
+이 문서는 `3-2.md`의 요구사항을 실제 작업 순서로 바꾸어, 다음 작업자가 새 프로젝트에서 인터넷에 공개되는 웹 서비스를 구성하고 제출물을 완성할 수 있도록 안내한다.
 
-## 현재 인수인계 결론
+3-2의 핵심은 EC2 한 대를 만드는 데 있지 않다. VPC, Public Subnet, Internet Gateway, Route Table, Security Group, IAM 권한을 함께 구성하여 외부 사용자의 HTTP 요청이 EC2의 웹 서버까지 도달하는 경로를 만들고, 그 결과를 증빙하는 것이 핵심이다.
 
-3-1 작업은 서울 리전에서 완료되었고, 증빙 문서와 정리 결과가 저장소에 반영되어 있다. 3-1에서 만든 EC2 인스턴스, 보안 그룹, 키 페어, 개인 키 파일은 정리되었다. 3-2는 새 프로젝트에서 시작해야 하며, 3-1의 리소스 ID나 이전 공인 IP를 그대로 사용하면 안 된다.
+## 3 2 과제의 최종 목표
 
-## 새 프로젝트 정보
-
-AWS 로그인 화면에서 다음 프로젝트가 새로 만들어진 것으로 확인되었다.
-
-| 항목 | 확인 내용 | 주의 사항 |
-|---|---|---|
-| 프로젝트 표시 이름 | `New Project` | AWS 콘솔 로그인 화면의 표시 이름 |
-| 프로젝트 표시 식별자 | `5940-6995-0341` | 화면에 표시된 프로젝트 식별자이며 AWS 계정 ID라고 단정하지 않음 |
-| 실제 AWS 계정 ID | 아직 확인하지 않음 | 새 프로젝트에 로그인한 뒤 `aws sts get-caller-identity`로 확인 |
-| 작업 리전 | 아직 확정하지 않음 | 3-2 요구사항과 콘솔 리전을 확인한 뒤 결정 |
-| 작업 상태 | 3-2 시작 전 | 새 프로젝트에서 리소스를 만들기 전에 현재 자원부터 조회 |
-
-새 프로젝트의 실제 계정과 권한을 확인하는 명령은 다음과 같다.
-
-```bash
-aws sts get-caller-identity
-```
-
-이 명령은 AWS에 현재 로그인한 주체를 조회한다. 출력의 `Account`가 실제 AWS 계정 ID이고, `Arn`은 사용자나 역할의 전체 주소다. 이 결과를 확인하기 전에는 새 프로젝트의 계정 ID를 문서에 확정해서 기록하지 않는다.
-
-## 3 1에서 완료된 내용
-
-3-1에서는 다음 흐름을 수행했다.
+서울 리전(`ap-northeast-2`)에서 다음 흐름을 완성한다.
 
 ```text
-AWS 계정
-  -> 리전 선택
-  -> VPC와 서브넷 확인
-  -> 보안 그룹 설정
-  -> EC2 인스턴스 생성
-  -> SSH 접속
-  -> Nginx 설치 및 실행
-  -> HTTP 응답 확인
-  -> 중지와 시작 보너스 수행
-  -> CloudTrail 감사 기록 확인
-  -> EC2와 실습 자원 정리
+인터넷 사용자
+  -> 퍼블릭 IPv4
+  -> Internet Gateway
+  -> Public Subnet의 Route Table
+  -> Security Group의 HTTP 80 허용
+  -> EC2 인스턴스
+  -> Nginx 또는 웹 애플리케이션
+  -> 200 OK 또는 고정 응답
 ```
 
-3-1의 주요 문서는 다음과 같다.
+외부 접속이 되려면 위 경로의 어느 한 부분도 빠지면 안 된다. EC2가 실행 중이어도 Public Subnet의 기본 경로가 없거나, Internet Gateway가 연결되지 않았거나, Security Group이 80번 포트를 막고 있으면 외부 사용자는 웹 서비스를 이용할 수 없다.
 
-- `README.md`: 저장소 전체 설명과 제출 파일 안내
-- `3-1.md`: 과제 원문
-- `docs/run-log.md`: 단계별 실행 명령, 출력, 명령어 해설
-- `docs/cleanup-checklist.md`: 자원 목록, 증빙 시각, CloudTrail, 정리 결과
-- `docs/troubleshooting.md`: 빈 출력, 잘못된 보안 그룹 ID, 키 파일 삭제 등의 문제 해결 기록
+## 반드시 제출해야 하는 산출물
 
-3-1의 대표적인 서울 리전 값은 다음과 같다. 이 값들은 3-1 증빙용이며 3-2에 재사용하지 않는다.
-
-| 항목 | 3-1 값 | 3-2 사용 여부 |
+| 산출물 | 파일 또는 증빙 | 반드시 포함할 내용 |
 |---|---|---|
-| 리전 | `ap-northeast-2` | 요구사항 확인 후 새로 결정 |
-| VPC | `vpc-0ee5430fcae0981fa` | 사용하지 않음 |
-| 서브넷 | `subnet-06b64f44ae3afd3e99` | 사용하지 않음 |
-| 보안 그룹 | `sg-0ec692fe736f64810` | 사용하지 않음 |
-| EC2 | `i-018b46be2cf1f9a9f` | 종료되어 사용하지 않음 |
-| 키 페어 | `practice-key-seoul` | 삭제되어 사용하지 않음 |
-| 최초 공인 IP | `13.125.101.34` | 사용하지 않음 |
-| 재시작 후 공인 IP | `52.79.177.42` | 사용하지 않음 |
+| 아키텍처 다이어그램 | `docs/architecture.png` 또는 `docs/architecture.pdf` | VPC, Public Subnet, Internet Gateway, EC2, Security Group과 외부에서 서비스로 들어오는 흐름 |
+| 외부 접속 증빙 | README 기록과 스크린샷 1장 이상 | 브라우저 방식 또는 `/health` 방식 중 하나, URL 또는 공인 IP, 정상 응답 |
+| 트러블슈팅 보고서 | `docs/troubleshooting.md` 또는 `.pdf` | 최소 1건의 증상, 가설, 검증, 조치, 결과, 재발방지 |
+| 자원 정리 체크리스트 | `docs/cleanup-checklist.md` | EC2, EBS, Elastic IP, Internet Gateway, VPC 등 삭제·해제 확인 |
 
-## 3 2 시작 전 반드시 확인할 것
+## 새 프로젝트와 기존 3 1의 구분
 
-### 1 새 프로젝트 로그인 확인
+AWS 로그인 화면에서 `New Project (5940-6995-0341)`가 보였지만, 이 값은 화면 표시용 프로젝트 식별자일 수 있다. 실제 AWS 계정 ID와 작업 역할은 새 프로젝트에 로그인한 뒤 명령으로 확인해야 한다.
 
-AWS 콘솔에서 `New Project`를 선택하고 로그인한다. 새 프로젝트가 기존 3-1 계정과 다른지 먼저 확인한다.
+3-1에서 사용한 자원 ID는 3-2에 재사용하지 않는다. 새 프로젝트에서 계정, 리전, VPC, 서브넷, 보안 그룹, 키 페어를 다시 확인한다.
 
-### 2 CloudShell에서 계정 확인
+| 3-1 자원 | 기존 값 | 3-2 원칙 |
+|---|---|---|
+| 계정 | `161987605390` | 새 프로젝트에서 다시 확인 |
+| 리전 | `ap-northeast-2` | 과제 제약상 서울 리전으로 설정 |
+| VPC | `vpc-0ee5430fcae0981fa` | 새 프로젝트에서 새로 조회 |
+| 서브넷 | `subnet-06b64f44ae3afd3e99` | 3-2용 Public Subnet을 새로 확인 또는 생성 |
+| 보안 그룹 | `sg-0ec692fe736f64810` | 3-2용 규칙으로 새로 구성 |
+| EC2 | `i-018b46be2cf1f9a9f` | 3-1 인스턴스는 이미 종료됨 |
+| 키 페어 | `practice-key-seoul` | 새 프로젝트에서 안전하게 생성 |
+
+## 작업 시작 단계
+
+### 1 새 프로젝트 로그인과 계정 확인
+
+새 프로젝트에 로그인한 뒤 CloudShell에서 다음을 실행한다.
 
 ```bash
 aws sts get-caller-identity
 ```
 
-출력의 `Account`와 `Arn`을 저장한다. 이 출력은 3-2 작업자가 실제로 어느 계정에서 작업했는지 증명하는 핵심 자료다.
+`Account`는 실제 AWS 계정 ID이고, `Arn`은 현재 사용자 또는 역할이다. 이 출력 화면을 3-2 첫 번째 증빙으로 저장한다.
 
-### 3 리전 확인
-
-```bash
-aws configure get region
-```
-
-명령이 비어 있으면 기본 리전이 설정되지 않은 것이다. 과제에서 정한 리전을 변수에 저장해 모든 명령에 일관되게 사용한다.
+### 2 서울 리전 고정
 
 ```bash
 export AWS_REGION=ap-northeast-2
+aws configure set region "$AWS_REGION"
 ```
 
-`AWS_REGION`은 명령마다 같은 리전을 사용하기 위한 셸 변수다. 실제 3-2 요구사항이 다른 리전을 지정하면 그 리전으로 바꾼다.
+첫 줄은 현재 셸에서 사용할 리전 변수를 만든다. 둘째 줄은 AWS CLI 기본 리전을 서울로 설정한다. 이후 명령에 `--region "$AWS_REGION"`를 붙이면 다른 리전에 실수로 자원을 만드는 일을 줄일 수 있다.
 
-### 4 현재 자원 목록 확인
+### 3 작업 전 기존 자원 점검
 
 ```bash
 aws ec2 describe-vpcs --region "$AWS_REGION" --output table
 aws ec2 describe-subnets --region "$AWS_REGION" --output table
+aws ec2 describe-route-tables --region "$AWS_REGION" --output table
+aws ec2 describe-internet-gateways --region "$AWS_REGION" --output table
 aws ec2 describe-security-groups --region "$AWS_REGION" --output table
 aws ec2 describe-instances --region "$AWS_REGION" --output table
 aws ec2 describe-volumes --region "$AWS_REGION" --output table
-aws ec2 describe-key-pairs --region "$AWS_REGION" --output table
 ```
 
-이 명령들은 새 프로젝트에 이미 남아 있는 자원이 있는지 확인한다. 빈 출력은 조회 대상이 없다는 뜻일 수 있고, 오류 출력은 권한·리전·명령 문법 문제일 수 있으므로 서로 구분한다.
+이 조회는 새 프로젝트에 이미 자원이 있는지 확인한다. 기존 자원이 있으면 그대로 사용하기 전에 소유자, 목적, 과금 상태를 확인한다. 다른 사람이 만든 자원을 임의로 삭제하지 않는다.
 
-## 3 2 작업 진행 원칙
+## 네트워크 구성 요구사항
 
-### 자원 ID를 추측하지 않는다
+3-2 원문은 VPC 1개, Public Subnet 1개, Internet Gateway 연결, `0.0.0.0/0 -> Internet Gateway` 기본 경로를 요구한다.
 
-VPC ID, 서브넷 ID, 보안 그룹 ID, 인스턴스 ID는 명령 출력에서 복사한다. 3-1의 `vpc-`, `subnet-`, `sg-`, `i-` 값을 복사해서 사용하지 않는다.
+- VPC는 AWS 안에서 사용하는 독립적인 가상 네트워크다.
+- Public Subnet은 Internet Gateway로 나가는 기본 경로를 가진 서브넷이다.
+- Internet Gateway는 VPC와 인터넷 사이에서 통신을 전달한다.
+- Route Table은 목적지 주소에 따라 다음 통신 경로를 정한다.
 
-### 명령과 결과를 함께 기록한다
+다음 경로가 반드시 존재해야 한다.
 
-각 단계마다 다음 다섯 가지를 기록한다.
+```text
+Destination: 0.0.0.0/0
+Target: Internet Gateway
+```
 
-1. 실행한 명령 전체
-2. 명령을 실행한 날짜와 시간
-3. 명령의 목적
-4. 터미널 출력 또는 화면 증빙
-5. 출력값의 의미와 다음 단계에서 사용하는 값
+다음 네트워크 증거를 저장한다.
 
-### 중요한 결과는 실행 직후 저장한다
-
-다음 값은 출력 직후 별도로 기록한다.
-
-- 실제 AWS 계정 ID
-- 리전
 - VPC ID와 CIDR
-- 서브넷 ID와 가용 영역
-- 보안 그룹 ID
-- 키 페어 이름
-- EC2 인스턴스 ID
-- 프라이빗 IP와 공인 IP
-- EBS 볼륨 ID와 크기
-- CloudTrail 이벤트 시각과 사용자
+- Subnet ID, CIDR, Availability Zone
+- Internet Gateway ID와 VPC 연결 상태
+- Route Table ID와 `0.0.0.0/0`의 대상 Internet Gateway
+- EC2가 실제 Public Subnet에 배치되었는지 여부
 
-### 증빙 시각을 AWS 생성 시각으로 바꾸어 쓰지 않는다
+## EC2와 웹 서버 요구사항
 
-사진 파일이 제출된 시각은 증빙 제출 시각이다. AWS 리소스의 실제 생성 시각은 CloudTrail이나 AWS API 출력에서 확인한 경우에만 실제 생성 시각으로 기록한다.
+3-2는 프리티어 대상 micro급 인스턴스 1대와 8~10GiB 수준의 EBS를 권장한다. OS는 Ubuntu LTS 또는 Amazon Linux 계열 중 하나를 선택한다.
 
-## 3 2 기본 작업 기록 양식
-
-다음 형식으로 3-2 실행 로그를 만든다.
-
-```markdown
-## 단계 이름
-
-### 실행 목적
-
-이 명령을 입력하는 이유를 초보자도 이해할 수 있게 설명한다.
-
-### 입력 명령
+EC2를 만든 뒤 SSH로 접속한다.
 
 ```bash
-실제로 입력한 명령 전체
+ssh -i <키파일.pem> ec2-user@<퍼블릭IP>
 ```
 
-### 명령어 풀이
+Ubuntu를 선택했다면 접속 사용자 이름은 이미지에 따라 `ubuntu`일 수 있다. 접속 사용자 이름은 AMI 문서와 실제 오류 메시지로 확인한다.
 
-- 명령의 각 단어와 옵션이 하는 일을 설명한다.
-- ID, 리전, 필터, 출력 형식의 의미를 설명한다.
-
-### 실행 결과
-
-실제 출력 또는 증빙 파일을 기록한다.
-
-### 결과 해석
-
-출력 항목 하나하나의 의미와 다음 작업에서 사용할 값을 설명한다.
-```
-
-## 권장 실행 순서
-
-3-2 과제 원문을 먼저 읽고 요구 자원과 제출 형식을 확인한다. 그 다음 아래 순서를 따른다.
-
-1. 새 프로젝트 로그인
-2. `aws sts get-caller-identity`로 계정과 역할 확인
-3. 리전 확정
-4. 현재 VPC, 서브넷, 보안 그룹, EC2, EBS, 키 페어 조회
-5. 과제에서 요구한 네트워크 자원 생성 또는 기존 자원 선택
-6. 보안 그룹 규칙을 필요한 포트만 허용하도록 설정
-7. 키 페어를 생성하고 개인 키를 안전하게 보관
-8. EC2 또는 과제에서 요구한 서비스 생성
-9. 접속과 기능 동작 확인
-10. CloudTrail에서 생성·변경·삭제 이벤트 확인
-11. 증빙 저장
-12. 과금 자원 정리
-13. 정리 후 다시 조회하여 남은 자원 확인
-
-## 보안과 비용 주의사항
-
-- 개인 키 파일을 GitHub에 올리지 않는다.
-- 비밀번호, API 키, 액세스 키, 세션 토큰을 문서와 터미널 캡처에 남기지 않는다.
-- SSH는 가능하면 현재 공인 IP의 `/32`만 허용한다.
-- HTTP와 HTTPS는 과제에 필요한 경우에만 외부 공개한다.
-- EC2가 `running`이면 중지 또는 종료하지 않는 한 비용이 발생할 수 있다.
-- `available` 상태의 EBS는 인스턴스가 없어도 저장 공간 비용이 발생할 수 있으므로 정리 후 확인한다.
-- 자동 할당 공인 IP는 인스턴스 중지와 시작 과정에서 바뀔 수 있다.
-- 삭제 명령은 증빙을 모두 저장한 뒤 실행한다.
-
-## CloudTrail 확인 기준
-
-3-2에서 생성·중지·시작·삭제 작업을 했다면 해당 API 이벤트를 조회한다. 예시는 다음과 같다.
+인스턴스 내부에서는 다음을 실행한다.
 
 ```bash
-aws cloudtrail lookup-events \
-  --region "$AWS_REGION" \
-  --lookup-attributes AttributeKey=EventName,AttributeValue=RunInstances \
-  --max-results 50 \
-  --query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}' \
-  --output table
+curl -I http://localhost
 ```
 
-`RunInstances`를 실제 작업에 맞게 `StopInstances`, `StartInstances`, `TerminateInstances` 등으로 바꾸어 조회한다. 결과가 없으면 즉시 성공이나 실패로 단정하지 말고 리전, 권한, 이벤트 반영 지연을 확인한다.
+`HTTP/1.1 200 OK`가 나오면 인스턴스 내부 웹 서버가 정상 응답하는 것이다. 이것만으로 외부 접속이 증명되는 것은 아니므로 외부 검증을 별도로 수행한다.
 
-## 최종 인수인계 때 남길 자료
+## Security Group과 IAM의 구분
 
-3-2가 끝나면 다음 자료를 저장소에 남긴다.
+Security Group은 EC2 네트워크 카드에 적용되는 가상 방화벽이다.
 
-- 3-2 과제 원문 또는 요구사항 요약
-- 단계별 실행 로그
-- 초보자용 명령어 해설
-- 자원 목록과 각 자원의 ID
-- 증빙 이미지와 제출 시각
-- CloudTrail 이벤트 표
-- 오류와 해결 방법
-- 정리 명령과 정리 후 조회 결과
-- 다음 작업자에게 남기는 미완료 항목
+| 포트 | 용도 | 허용 출발지 |
+|---:|---|---|
+| 80 | HTTP 웹 서비스 | `0.0.0.0/0` |
+| 22 | SSH 관리 접속 | 학습자의 개인 공인 IP `/32` 또는 지정 IP 대역 |
 
-## 현재 미확인 항목
+`0.0.0.0/0`에 대해 전체 포트 `0-65535`를 허용하는 규칙은 만들지 않는다.
 
-다음 값은 새 프로젝트에서 실제 명령을 실행한 뒤 채운다.
+IAM은 AWS API를 호출할 수 있는 사용자와 역할의 권한을 관리한다. Security Group이 네트워크 접근을 제한한다면 IAM은 누가 EC2, VPC, Security Group을 만들거나 변경할 수 있는지를 제한한다. `AdministratorAccess`는 부여하지 않고 과제에 필요한 EC2, VPC, Security Group의 생성·조회·태그·연결 범위로 제한한다.
 
-| 항목 | 현재 상태 |
-|---|---|
-| 새 프로젝트 실제 AWS 계정 ID | 미확인 |
-| 새 프로젝트 로그인 역할 또는 사용자 ARN | 미확인 |
-| 3-2 작업 리전 | 미확정 |
-| 3-2 VPC ID | 미확인 |
-| 3-2 서브넷 ID | 미확인 |
-| 3-2 보안 그룹 ID | 미확인 |
-| 3-2 키 페어 | 미확인 |
-| 3-2 EC2 또는 기타 실행 자원 | 미확인 |
-| 3-2 과제별 CloudTrail 이벤트 | 미확인 |
+## 외부 접속 검증 방법
 
-이 항목을 실제 출력으로 채운 후에야 3-2 자원 구성이 확정된 것으로 본다.
+다음 두 방식 중 하나를 선택한다.
+
+### 방식 A 브라우저 접속
+
+```text
+http://<EC2의 공인 IP>
+```
+
+브라우저에 Nginx 기본 페이지나 직접 만든 고정 문구가 정상 표시되는 화면을 캡처한다. README에는 사용한 URL과 검증 시각을 기록한다.
+
+### 방식 B health 요청
+
+```bash
+curl -i http://<EC2의 공인 IP>/health
+```
+
+응답에 `200 OK`와 `OK` 같은 고정 응답이 포함되어야 한다. 이 명령을 실행한 컴퓨터가 EC2 내부가 아니라 외부 네트워크인지 기록한다.
+
+## 트러블슈팅 보고서 작성법
+
+최소 1건은 다음 순서로 작성한다.
+
+```text
+증상: 외부 브라우저에서 접속되지 않음
+가설: Security Group의 80번 포트가 열려 있지 않음
+검증: describe-security-groups로 인바운드 규칙 확인
+조치: HTTP 80 포트를 필요한 범위로 추가
+결과: 외부에서 200 OK 확인
+재발방지: 필요한 포트와 출발지만 표로 관리하고 전체 포트 공개 금지
+```
+
+가능한 원인은 Nginx 실행 여부, localhost 응답, 80번 Security Group 규칙, Public Subnet 배치, Route Table의 Internet Gateway 경로, Internet Gateway 연결, 현재 공인 IP 순서로 좁힌다.
+
+## 보너스 과제
+
+### HTTPS 적용
+
+무료 서브도메인 또는 보유 도메인을 연결하고 Let's Encrypt 같은 인증서로 HTTPS를 구성한다. `https://` 접속 화면과 인증서 적용 결과를 기록한다.
+
+### Docker 컨테이너 배포
+
+EC2에 Docker를 설치하고 컨테이너로 웹 서비스를 실행한다. 다음 두 증빙이 필수다.
+
+```bash
+docker ps
+curl -i http://localhost
+```
+
+`docker ps`에는 컨테이너가 `Up` 상태로 보여야 하고, 외부에서는 브라우저 또는 `/health` 요청으로 정상 응답을 확인한다. README에는 이미지명, 실행 명령, 포트 매핑을 적는다.
+
+## 정리 순서와 과금 방지
+
+증빙을 모두 저장한 뒤 다음 항목을 확인하고 정리한다.
+
+1. EC2 인스턴스 종료 및 `terminated` 확인
+2. EBS 루트 볼륨과 미사용 볼륨 삭제 확인
+3. Elastic IP를 사용했다면 Release 확인
+4. NAT Gateway를 만들었다면 삭제 확인
+5. Load Balancer를 만들었다면 삭제 확인
+6. Internet Gateway 분리 및 삭제
+7. Route Table과 Subnet 삭제
+8. VPC 삭제
+9. Billing Dashboard에서 남은 과금 항목 확인
+
+EC2를 종료해도 EBS 볼륨이 남아 있을 수 있으므로 다음 명령으로 `available` 볼륨을 확인한다.
+
+```bash
+aws ec2 describe-volumes --region "$AWS_REGION" --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+출력 행이 없어야 미연결 볼륨이 없다는 뜻이다. 행이 있으면 Volume ID를 기록하고 삭제 여부를 확인한다.
+
+## 최종 작업 기록 목록
+
+- [ ] 새 프로젝트의 실제 AWS 계정 ID와 ARN
+- [ ] 서울 리전 확인
+- [ ] VPC ID와 CIDR
+- [ ] Public Subnet ID와 CIDR
+- [ ] Internet Gateway ID와 연결 상태
+- [ ] Route Table ID와 기본 경로
+- [ ] Security Group ID와 22·80번 인바운드 규칙
+- [ ] IAM 사용자 또는 Role과 최소 권한 정책
+- [ ] EC2 ID, AMI, 인스턴스 유형, EBS 크기
+- [ ] SSH 접속 증빙
+- [ ] `curl http://localhost` 200 응답 증빙
+- [ ] 외부 접속 방식 A 또는 B와 증빙 화면
+- [ ] 아키텍처 다이어그램
+- [ ] 트러블슈팅 1건 이상
+- [ ] CloudTrail 생성·변경·삭제 이벤트
+- [ ] 정리 후 EC2, EBS, Elastic IP, Internet Gateway, VPC 확인
+
+현재 단계에서 아직 확인하지 않은 값을 추정해서 채우지 않는다. 실제 AWS 명령 출력과 증빙 사진을 확보한 뒤 이 문서와 3-2 제출 문서에 기록한다.
