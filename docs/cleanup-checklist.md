@@ -19,7 +19,7 @@
 
 | 자원 | 식별자 | 생성 시각 | 과금 시작 시점 | 정리 후 조회 결과 |
 |---|---|---|---|---|
-| EC2 인스턴스 | `i-018b46be2cf1f9a9f` | CloudTrail `RunInstances`: `2026-12-28T03:06:34+00:00` | 인스턴스가 실행된 시점. `t3.micro` 사용량과 EBS 사용량이 비용 기준이 될 수 있음 | 종료 요청 후 `wait instance-terminated` 성공 |
+| EC2 인스턴스 | `i-018b46be2cf1f9a9f` | AWS 생성 시각: CloudTrail `RunInstances` `2026-12-28T03:06:34+00:00` / 생성 결과 출력 증빙 시각: `2026-12-28 12:07:14 KST` | 인스턴스가 실행된 시점. `t3.micro` 사용량과 EBS 사용량이 비용 기준이 될 수 있음 | 종료 요청 후 `wait instance-terminated` 성공 |
 | 키 페어 | `practice-key-seoul` | `2026-12-28 12:00:19 KST (증빙 제출 시각이며 실제 생성 시각은 아님)` | 키 페어 자체에는 일반적인 EC2 사용 요금 없음 | AWS 등록 키 페어 삭제 성공, `Return: true` |
 | EBS 루트 볼륨 | `해당 없음(증빙 사진에 별도 볼륨 ID 없음)` | `해당 없음(증빙 사진에 생성 시각 없음)` | 볼륨이 생성되어 저장 공간을 사용하는 동안 | `available` 볼륨 조회 결과 없음 |
 | 보안 그룹 | `sg-0ec692fe736f64810` (`3-1-practice-sg`) | `2026-12-28 12:02:05 KST (생성 명령 결과 사진 제출 시각)` | 보안 그룹 자체에는 일반적인 사용 요금 없음 | 삭제 성공, `Return: true` |
@@ -57,13 +57,16 @@
 | `RunInstances` | `2026-12-28T03:06:34+00:00` | `f4e80458-40e1-706c-50ef-53d6a3cbce44` |
 | `StopInstances` | `2026-12-28T03:09:56+00:00` | `f4e80458-40e1-706c-50ef-53d6a3cbce44` |
 | `StartInstances` | `2026-12-28T03:12:32+00:00` | `f4e80458-40e1-706c-50ef-53d6a3cbce44` |
-| `TerminateInstances` | `해당 없음(별도 조회 출력 미기록)` | `해당 없음(별도 조회 출력 미기록)` |
+| `TerminateInstances` | `2026-12-28T08:45:01+00:00` (실행 증빙 제출 시각: `2026-12-28 17:45:14 KST`) | `f4e80458-40e1-706c-50ef-53d6a3cbce44` |
 
-`TerminateInstances`는 제공된 실행 캡처와 출력 원문에 별도 조회 결과가 없어 시각을 임의로 만들지 않았다.
-과제 제출 전에는 다음 명령으로 종료 이벤트를 다시 조회해 결과를 이 표에 추가해야 한다.
+관련 대화에서는 `aws ec2 terminate-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'TerminatingInstances[0].CurrentState.Name' --output text` 명령을 실행했고, 증빙 화면에 `shutting-down`이 표시되었다. 해당 실행 증빙 파일의 제출 시각은 `2026-12-28 17:45:14 KST`이다. 이어서 `aws ec2 wait instance-terminated ...` 명령을 실행한 증빙은 `2026-12-28 17:45:50 KST`에 제출되었다.
+
+CloudTrail 조회 결과에서 종료 이벤트 시각은 `2026-12-28T08:45:01+00:00`, 사용자 표시는 `f4e80458-40e1-706c-50ef-53d6a3cbce44`, 리소스는 `i-018b46be2cf1f9a9f` (`AWS::EC2::Instance`)로 확인되었다. 실행 증빙 제출 시각과 CloudTrail 이벤트 시각은 서로 다른 값이므로 각각 구분해 기록했다.
+
+종료 이벤트 조회 결과 증빙 파일은 `codex-clipboard-35d0b7d9-e066-4995-b6ce-0f6d26ad500a.png`이며, 파일 생성 시각은 `2026-12-28 21:20:30 KST`이다.
 
 ```bash
-aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
+aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 50 --query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}' --output table
 ```
 
 ## 최종 정리 명령과 결과

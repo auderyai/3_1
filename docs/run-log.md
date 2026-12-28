@@ -220,9 +220,10 @@ aws cloudtrail describe-trails --region ap-northeast-2 --query 'trailList[].{Nam
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=RunInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=StopInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=StartInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
+aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 50 --query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}' --output table
 ```
 
-`RunInstances`는 `2026-12-28T03:06:34+00:00`, `StopInstances`는 `2026-12-28T03:09:56+00:00`, `StartInstances`는 `2026-12-28T03:12:32+00:00`에 기록되었다. 사용자 표시는 모두 `f4e80458-40e1-706c-50ef-53d6a3cbce44`였다.
+`RunInstances`는 `2026-12-28T03:06:34+00:00`, `StopInstances`는 `2026-12-28T03:09:56+00:00`, `StartInstances`는 `2026-12-28T03:12:32+00:00`, `TerminateInstances`는 `2026-12-28T08:45:01+00:00`에 기록되었다. 사용자 표시는 모두 `f4e80458-40e1-706c-50ef-53d6a3cbce44`였다. `TerminateInstances`의 리소스는 `i-018b46be2cf1f9a9f` (`AWS::EC2::Instance`)였다. 종료 이벤트 조회 증빙 파일은 `codex-clipboard-35d0b7d9-e066-4995-b6ce-0f6d26ad500a.png`이다.
 
 ### 명령어 상세 해설
 
