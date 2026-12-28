@@ -1,95 +1,62 @@
 # 오류 및 조치 기록
 
-## 1. IAM 사용자 콘솔 로그인 생성 거부
+이 문서는 AWS 서울 리전 3-1 실습에서 실제로 확인한 오류와 해결 조치를 기록한다.
+시드니 리전의 이전 오류 기록은 제거했다.
 
-### 오류 메시지
-
-```text
-AccessDenied when calling the CreateLoginProfile operation:
-User: arn:aws:sts::594069950341:assumed-role/AccountFullAccessRole/...
-is not authorized to perform: iam:CreateLoginProfile on resource: user practice_user
-with an explicit deny in a service control policy
-```
-
-### 원인
-
-현재 AWS New Project 계정의 AWS Organizations SCP가 `iam:CreateLoginProfile`을 명시적으로 거부했다.
-
-### 조치
-
-IAM 사용자와 필요한 정책은 생성했지만 콘솔 로그인 비밀번호를 만들지 못했다. IAM 사용자 콘솔 로그인은 제외하고 현재 프로젝트 역할로 EC2 실습을 진행한다.
-
-## 2. CloudShell 환경 생성 실패
-
-### 오류 내용
-
-CloudShell 환경을 생성할 수 없으며 권한 부족 또는 VPC 환경 부재일 수 있다는 안내가 표시되었다.
-
-### 조치
-
-VPC 환경을 새로 만들지 않았다. 실습 자원 범위를 불필요하게 확장하지 않기 위해 로컬 PowerShell과 EC2 콘솔을 사용한다.
-
-## 3. IAM 로그인 프로필 비밀번호 입력 오류
-
-### 오류 메시지
+## 1. 조직 SCP가 서울 리전을 차단한 오류
 
 ```text
-ValidationError when calling the CreateLoginProfile operation:
-The specified value for password is invalid. It must contain only printable ASCII characters.
+AccessDenied ... explicit deny in a service control policy
+arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control_policy/p-h5h1jq2z
 ```
 
-### 원인
+IAM에 필요한 권한이 있어도 AWS Organizations의 SCP가 요청을 명시적으로 거부하면 작업할 수 없다. 기존 허용 목록에 `ap-northeast-2`가 없어 서울 리전의 CloudShell과 EC2 API가 차단되었다.
 
-비밀번호 입력 프롬프트에 셸 프롬프트와 로그인 URL이 함께 입력되었다.
+관리 계정에서 `AdvancedModeRegionRestrictionSecurityControlPolicy`의 `RegionFloor` 허용 목록에 `ap-northeast-2`를 추가하고 저장했다. 새 계정에 다시 로그인한 뒤 CloudShell과 EC2 조회가 정상 동작했다.
 
-### 조치
-
-비밀번호를 영문·숫자·특수문자로만 다시 입력했지만, 이후 SCP 명시적 거부로 최종 생성에 실패했다.
-
-## 4. Windows 키 파일 권한 오류
-
-### 오류 메시지
+## 2. 보안 그룹 ID를 잘못 입력한 오류
 
 ```text
-Load key ".\\practice-key.pem": Permission denied
-Permission denied (publickey).
+An error occurred (InvalidGroup.NotFound) when calling the AuthorizeSecurityGroupIngress operation:
+The security group 'sg-0d692fe7376f64810' does not exist
 ```
 
-이후:
+화면에서 ID를 옮겨 적는 과정에서 실제 ID와 다른 값이 입력된 오류다. 다음 조회로 이름에 대응하는 실제 ID를 확인했다.
+
+```bash
+aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-name,Values=3-1-practice-sg --query 'SecurityGroups[].GroupId' --output text
+```
+
+실제 ID `sg-0ec692fe736f64810`을 확인한 뒤 `GROUP_ID` 변수에 저장하여 SSH 규칙을 다시 추가했다.
+
+## 3. 키 페어 목록이 비어 있었던 상황
+
+```bash
+aws ec2 describe-key-pairs --region ap-northeast-2 --query 'KeyPairs[].KeyName' --output table
+```
+
+오류 없이 데이터 행이 없었다. 명령 실패가 아니라 서울 리전에 기존 키 페어가 없다는 뜻이다. 새 키 페어 `practice-key-seoul`을 생성하고 개인 키를 CloudShell 파일로 저장했다.
+
+## 4. 조회 결과가 비어 있었던 상황
+
+EC2가 아직 없을 때 `describe-instances` 결과가 비어 있었고, 정리 후 `available` EBS 볼륨 조회도 비어 있었다. 오류 문구 없이 셸 프롬프트가 돌아오면 조회 대상이 0개일 수 있다. `AccessDenied`나 `Invalid...` 오류가 있는지 함께 확인해야 한다.
+
+## 5. 개인 키 삭제 확인 질문
 
 ```text
-WARNING: UNPROTECTED PRIVATE KEY FILE!
-Permissions for '.\\practice-key.pem' are too open.
+rm: remove write-protected regular file 'practice-key-seoul.pem'?
 ```
 
-### 원인
+`chmod 400`으로 쓰기 권한을 제거했기 때문에 `rm`이 확인을 요청했다. 키 파일을 더 이상 사용할 필요가 없으므로 `y`와 Enter를 입력해 삭제했다.
 
-키 파일에 현재 사용자 외의 권한 항목이 남아 있었다.
-
-### 조치
-
-다음 명령으로 상속을 제거하고 현재 사용자에게 읽기 권한만 부여한 뒤, 남아 있던 SID 권한을 제거했다.
-
-```powershell
-icacls .\practice-key.pem /inheritance:r
-icacls .\practice-key.pem /grant:r "${env:USERNAME}:R"
-icacls .\practice-key.pem /remove:g "*S-1-5-21-2066084401-72358471-349717972"
+```bash
+test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
 ```
-
-최종 확인 결과:
 
 ```text
-.\practice-key.pem PLATINUM\PLATINUM:(R)
+파일이 삭제되었습니다
 ```
 
-이후 SSH 접속에 성공했다.
+## 6. AI API 기록의 증빙 구분
 
-## 5. 현재 미완료 작업
-
-- [x] Nginx 설치
-- [x] HTTP 200 응답 확인
-- [x] AI API 호출 및 응답 원문 기록
-- [ ] CloudTrail `RunInstances` 확인
-- [ ] 자원 정리
-- [ ] 정리 후 자원 재조회
-- [ ] CloudTrail `TerminateInstances` 확인
+새 계정 서울 실습에서 AI API 호출의 실제 출력 원문은 제공된 기록에 없다. 이전 시드니 리전의 API 응답을 서울 실습 결과로 복사하지 않았다. 따라서 API 오류나 응답을 임의로 만들지 않고, 새 계정에서 실제 호출한 출력이 생긴 뒤 이 파일에 추가해야 한다.
