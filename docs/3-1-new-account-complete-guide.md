@@ -358,7 +358,25 @@ curl -I http://52.79.177.42
 
 ## 13. CloudTrail 이벤트 확인
 
-별도 트레일은 없었으므로 `describe-trails` 결과가 비어 있었다. 그러나 CloudTrail의 기본 이벤트 기록은 사용할 수 있었다.
+먼저 계정에 별도로 만든 CloudTrail 트레일이 있는지 조회했다.
+
+```bash
+aws cloudtrail describe-trails --region ap-northeast-2 --query 'trailList[].{Name:Name,HomeRegion:HomeRegion,LogFileValidation:LogFileValidationEnabled}' --output table
+```
+
+`describe-trails`는 저장용 트레일 구성을 조회하는 명령이다. 결과 표가 비어 있었으므로 이 계정에는 별도 트레일이 없었다. 이것은 CloudTrail을 전혀 사용할 수 없다는 뜻은 아니다. AWS 콘솔과 CLI에서 최근 API 이벤트를 확인하는 기본 이벤트 기록은 사용할 수 있었고, 아래 `lookup-events` 명령으로 실제 작업 기록을 확인했다. `LogFileValidation`은 로그 파일 변조 검증 설정 여부를 보여 주는 항목이다.
+
+### 이벤트 기록 조회 명령의 공통 구조
+
+아래 세 명령은 `lookup-events` 뒤의 이벤트 이름만 다르고 구조는 같다.
+
+- `lookup-events`: CloudTrail 이벤트 기록을 검색한다.
+- `--lookup-attributes AttributeKey=EventName,AttributeValue=...`: 특정 API 작업 이름만 찾는다.
+- `--max-results 5`: 최대 5건만 조회한다.
+- `--query 'Events[].{Time:EventTime,User:Username,Event:EventName}'`: 시각, 사용자 표시, 이벤트 이름만 추출한다.
+- `--output table`: 초보자가 행과 열로 결과를 읽을 수 있게 표시한다.
+
+따라서 생성·중지·시작 작업이 실제로 수행되었고 누가 호출했는지 확인할 수 있다.
 
 ### 생성 이벤트
 
@@ -403,19 +421,141 @@ StartInstances  2026-12-28T03:12:32+00:00  f4e80458-40e1-706c-50ef-53d6a3cbce44
 - `User`: 호출 주체의 세션 식별 정보다.
 - 세 이벤트가 모두 보인다는 것은 생성·중지·시작 작업이 감사 기록에 남았다는 뜻이다.
 
-## 14. 현재 상태와 다음 정리 작업
+## 14. 실습에서 사용한 명령어를 읽는 방법
 
-현재 인스턴스는 `running`이며 Nginx가 동작 중이다. 과제 제출에 필요한 캡처와 로그를 모두 보관한 후에는 비용 방지를 위해 다음 리소스를 정리해야 한다.
+이 문서의 명령어는 크게 네 종류로 나뉜다.
 
-1. EC2 인스턴스 종료
-2. 종료 후 EBS 루트 볼륨 삭제 여부 확인
-3. 실습용 보안 그룹 삭제
-4. 키 페어 삭제
-5. CloudShell에서 개인 키 파일 삭제
+1. `aws ... describe`, `get`, `lookup` 명령은 AWS에 있는 상태를 읽는 조회 명령이다. 보통 리소스를 만들거나 삭제하지 않는다.
+2. `aws ... create`, `run`, `authorize`, `start`, `stop`, `terminate`, `delete` 명령은 AWS 리소스 상태를 바꾸는 실행 명령이다. 실행 전에 리전, ID, 대상이 맞는지 확인해야 한다.
+3. `ssh`, `curl`, `chmod`, `rm`, `test`는 CloudShell 또는 EC2 Linux에서 사용하는 일반 컴퓨터 명령이다. AWS CLI가 AWS 서비스를 조작한다면, 이 명령들은 파일·네트워크·원격 컴퓨터를 다룬다.
+4. `--query`와 `--output`은 결과를 읽기 쉽게 만드는 출력 옵션이다. AWS가 반환한 큰 JSON 전체 대신 필요한 항목만 표나 한 줄로 표시한다.
+
+명령어에서 `--region ap-northeast-2`를 반복한 이유는 모든 작업을 서울 리전에 고정하기 위해서다. AWS 리소스는 리전별로 분리되어 있으므로 리전을 생략하면 다른 리소스를 조회하거나 잘못된 리전에 만들 수 있다.
+
+## 15. 실제로 실행한 명령어 전체 해설
+
+### 현재 공인 IP 확인
+
+```bash
+curl -s https://checkip.amazonaws.com
+```
+
+`curl`은 인터넷 주소에 요청을 보내는 일반 명령어다. 이 주소는 요청을 보낸 컴퓨터의 공인 IPv4 주소만 반환한다. SSH 포트 22를 `43.203.146.76/32`로 제한하기 전에, 현재 사용 중인 공인 IP를 확인하려고 실행했다. `-s`는 진행 표시와 불필요한 메시지를 숨긴다. 출력된 `43.203.146.76`은 EC2의 주소가 아니라 CloudShell이 인터넷으로 나갈 때 보이는 사용자 측 주소다.
+
+### EC2 인스턴스 생성 전 권한과 빈 상태 확인
+
+```bash
+aws ec2 describe-instances --region ap-northeast-2 --query 'Reservations[].Instances[].InstanceId' --output table
+```
+
+이 명령은 서울 리전에 이미 실행 중인 EC2가 있는지 확인하기 위해 사용했다. `describe-instances`는 인스턴스를 조회하고, `Reservations[].Instances[].InstanceId`는 응답에서 인스턴스 ID만 골라낸다. 표에 아무 행도 없고 오류도 없으면 권한은 정상이며 해당 시점에 인스턴스가 없다는 뜻이다. 오류가 발생하면 권한이나 SCP 문제일 수 있다.
+
+### 보안 그룹 ID를 이름으로 확인하고 변수에 저장
+
+```bash
+GROUP_ID=$(aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-name,Values=3-1-practice-sg --query 'SecurityGroups[0].GroupId' --output text)
+```
+
+`$(...)`는 괄호 안 명령의 출력을 가져오는 셸 문법이다. 이 명령은 사람이 기억하기 쉬운 이름 `3-1-practice-sg`로 AWS에 조회한 뒤 실제 ID `sg-0ec692fe736f64810`을 `GROUP_ID` 변수에 저장한다. 뒤의 명령에서 ID를 직접 반복 입력하지 않아도 되므로 오타를 줄인다. `--output text`는 ID만 한 줄로 반환하게 한다.
+
+### 키 페어를 CloudShell에서 삭제
+
+```bash
+aws ec2 delete-key-pair --region ap-northeast-2 --key-name practice-key-seoul
+```
+
+이 명령은 AWS에 등록된 공개 키를 삭제한다. `Return: true`는 AWS 등록 키 페어 삭제가 성공했다는 뜻이다. 이 작업만으로 CloudShell에 저장된 `practice-key-seoul.pem` 파일까지 자동 삭제되지는 않으므로, 별도로 파일 삭제를 수행해야 한다.
+
+### CloudShell 개인 키 파일 삭제와 확인
+
+```bash
+rm practice-key-seoul.pem
+```
+
+`rm`은 Linux 파일 삭제 명령이다. `chmod 400`으로 쓰기 권한을 없앴기 때문에 CloudShell이 `remove write-protected regular file ...?`라고 확인을 물을 수 있다. 그때 `y`를 입력하면 삭제가 진행된다. 개인 키는 더 이상 접속에 필요하지 않고, 보관을 계속하면 비밀 정보가 남으므로 실습 종료 후 삭제했다.
+
+```bash
+test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
+```
+
+`test -e`는 지정한 파일이 존재하는지 검사한다. `&&` 뒤의 문장은 검사 성공 시 실행되고, `||` 뒤의 문장은 검사 실패 시 실행된다. 따라서 `파일이 삭제되었습니다`가 출력되면 CloudShell 파일 시스템에서 개인 키가 사라진 것이다.
+
+### 미연결 EBS 볼륨 확인
+
+```bash
+aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+EC2를 종료한 뒤에도 별도로 남은 EBS 볼륨이 있는지 확인하기 위해 실행했다. `available`은 어떤 EC2에도 연결되지 않은 볼륨 상태다. 출력 표가 비어 있으면 미연결 볼륨이 없다는 뜻이며, 이번 결과도 비어 있었다. 만약 `VolumeId`, `Size`, `State`가 표시되면 해당 볼륨은 별도 과금 대상이 될 수 있으므로 ID를 확인한 뒤 신중하게 삭제해야 한다.
+
+### 조회 결과가 비어 있을 때의 해석
+
+AWS CLI에서 표의 데이터 행이 없다는 것과 명령이 실패했다는 것은 다르다. 오류 문구 없이 프롬프트가 돌아오면 조회 대상이 0개일 가능성이 크다. 반대로 `AccessDenied`, `InvalidInstanceID.NotFound`, `InvalidGroup.NotFound` 같은 오류가 출력되면 권한·ID·리전이 잘못되었는지 확인해야 한다. 이번 실습에서는 키 페어 목록이 비어 있었고 새 키 페어를 만들었으며, 종료 뒤 `available` EBS 볼륨 조회가 비어 있어 남은 미연결 볼륨이 없음을 확인했다.
+
+## 16. 최종 정리 작업
+
+보너스 과제와 CloudTrail 캡처를 저장한 뒤, 다음 명령으로 실제 정리를 수행했다. 정리 전에는 반드시 인스턴스 ID가 맞는지 확인해야 한다. 이번 대상은 `i-018b46be2cf1f9a9f`였다.
+
+### 16.1 EC2 인스턴스 종료 요청
+
+```bash
+aws ec2 terminate-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'TerminatingInstances[0].CurrentState.Name' --output text
+```
+
+`terminate-instances`는 EC2를 영구 종료하는 명령이다. `stop-instances`와 달리 다시 시작할 수 없는 최종 정리 작업이므로 증빙을 모두 저장한 뒤 실행해야 한다. 출력 `shutting-down`은 종료 요청이 접수되어 종료 절차가 진행 중이라는 뜻이지, 아직 완전히 삭제되었다는 뜻은 아니다.
+
+### 16.2 종료 완료 대기
+
+```bash
+aws ec2 wait instance-terminated --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
+```
+
+`wait`는 상태가 `terminated`가 될 때까지 AWS 상태를 반복 확인한다. 성공하면 별도 출력 없이 셸 프롬프트가 돌아오는 것이 정상이다. 이 명령이 끝나야 보안 그룹 삭제와 남은 볼륨 확인을 안전하게 진행할 수 있다.
+
+### 16.3 보안 그룹 삭제
+
+```bash
+aws ec2 delete-security-group --region ap-northeast-2 --group-id sg-0ec692fe736f64810
+```
+
+EC2가 종료된 뒤 더 이상 사용하지 않는 실습용 보안 그룹을 삭제했다. 출력의 `Return: true`는 삭제 요청이 성공했다는 뜻이다. 인스턴스나 네트워크 인터페이스가 아직 연결되어 있으면 삭제가 실패할 수 있으므로 인스턴스 종료 완료 후 실행한다.
+
+### 16.4 키 페어 삭제
+
+```bash
+aws ec2 delete-key-pair --region ap-northeast-2 --key-name practice-key-seoul
+```
+
+AWS에 저장된 키 페어 등록을 제거한다. AWS의 공개 키 등록과 CloudShell의 개인 키 파일은 서로 다른 대상이므로 둘 다 정리해야 한다.
+
+### 16.5 CloudShell 개인 키 파일 삭제
+
+```bash
+rm practice-key-seoul.pem
+```
+
+삭제 확인 질문이 나오면 `y`와 Enter를 입력한다. 이후 `test -e ...` 확인 명령에서 `파일이 삭제되었습니다`가 출력되었으므로 개인 키 파일도 삭제 완료로 기록했다.
+
+### 16.6 정리 후 EBS 확인
+
+```bash
+aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+출력 행이 없었다. 따라서 이번 인스턴스 종료 뒤 `available` 상태로 남은 미연결 EBS 볼륨은 확인되지 않았다. 기본 설정으로 인스턴스의 루트 볼륨은 인스턴스 종료 시 함께 삭제되도록 생성되었으며, 이 조회는 남은 볼륨이 없는지 확인하는 안전 점검이다.
+
+### 16.7 실제 최종 결과
+
+- EC2 `i-018b46be2cf1f9a9f`: `shutting-down` 요청 후 `wait instance-terminated` 성공
+- 보안 그룹 `sg-0ec692fe736f64810`: 삭제 성공, `Return: true`
+- 키 페어 `practice-key-seoul`: 삭제 성공, `Return: true`
+- CloudShell `practice-key-seoul.pem`: `test` 결과 `파일이 삭제되었습니다`
+- 미연결 EBS 볼륨: `describe-volumes` 결과 행 없음
+- 따라서 3-1 실습에 사용한 생성 리소스와 개인 키 파일의 정리가 완료되었다.
 
 인스턴스를 단순히 `stop`만 하면 EBS와 공인 IPv4 등 일부 리소스가 남을 수 있으므로, 실습이 완전히 끝난 뒤에는 `cleanup-checklist.md`에 따라 정리한다.
 
-## 15. 보안상 기록하지 않은 내용
+## 17. 보안상 기록하지 않은 내용
 
 - Builder ID 비밀번호
 - IAM 비밀번호

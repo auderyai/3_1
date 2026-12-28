@@ -1,5 +1,40 @@
 # 클라우드 자원 점검 및 정리 체크리스트
 
+> 이 문서는 기존 계정의 정리 기록과 새 계정 3-1의 정리 기록을 구분해서 보관한다. 아래 `새 계정 3-1` 절이 이번 서울 리전 실습에 해당한다.
+
+## 새 계정 3-1 정리 결과
+
+| 항목 | 값 |
+|---|---|
+| AWS 계정 | `161987605390` |
+| 리전 | 서울 `ap-northeast-2` |
+| EC2 인스턴스 | `i-018b46be2cf1f9a9f` |
+| 보안 그룹 | `sg-0ec692fe736f64810` |
+| 키 페어 | `practice-key-seoul` |
+| 개인 키 파일 | `practice-key-seoul.pem` |
+
+### 실행한 정리 명령
+
+```bash
+aws ec2 terminate-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'TerminatingInstances[0].CurrentState.Name' --output text
+aws ec2 wait instance-terminated --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
+aws ec2 delete-security-group --region ap-northeast-2 --group-id sg-0ec692fe736f64810
+aws ec2 delete-key-pair --region ap-northeast-2 --key-name practice-key-seoul
+rm practice-key-seoul.pem
+test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
+aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
+```
+
+### 새 계정 최종 확인
+
+- [x] EC2 종료 요청 결과 `shutting-down` 확인
+- [x] `wait instance-terminated` 성공
+- [x] 보안 그룹 삭제 결과 `Return: true`
+- [x] 키 페어 삭제 결과 `Return: true`
+- [x] 개인 키 파일 확인 결과 `파일이 삭제되었습니다`
+- [x] `available` 상태 EBS 볼륨 조회 결과 없음
+- [x] CloudTrail에서 `RunInstances`, `StopInstances`, `StartInstances` 확인
+
 ## 실습 환경
 
 | 항목 | 값 |
