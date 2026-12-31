@@ -10,14 +10,12 @@ CloudTrail 확인, 자원 정리 결과를 과제에서 지정한 Markdown 파�
 .
 |-- docs/
 |   |-- cleanup-checklist.md
-|   |-- handover-3-2.md
 |   |-- run-log.md
 |   `-- troubleshooting.md
 `-- README.md
 ```
 
 - [클라우드 자원 점검 및 정리 체크리스트](docs/cleanup-checklist.md)
-- [3-2 작업 인수인계서](docs/handover-3-2.md)
 - [클라우드 인스턴스 및 AI API 실행 기록](docs/run-log.md)
 - [오류 및 조치 기록](docs/troubleshooting.md)
 
