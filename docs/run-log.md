@@ -39,6 +39,13 @@ AWS 콘솔에서 `auderyai-Team Identity Delegated Admin` 프로젝트의 새 �
 aws sts get-caller-identity
 ```
 
+#### 명령어 한 부분씩 해설
+
+- **`aws`** — AWS CLI(Command Line Interface, 명령줄 인터페이스) 프로그램을 실행한다. AWS 서비스를 명령어로 조작하는 도구다.
+- **`sts`** — STS(Security Token Service, 보안 토큰 서비스)를 선택한다. 현재 로그인 상태를 확인하는 서비스다.
+- **`get-caller-identity`** — 지금 명령을 실행하고 있는 사람(호출자)의 계정 번호, 사용자 ID, ARN(전체 주소)을 조회한다. 자원을 만들거나 삭제하지 않는 읽기 전용 명령이다.
+- 이 명령에는 `--region` 옵션이 없다. STS는 리전과 무관하게 계정 전체의 로그인 정보를 확인하기 때문이다.
+
 ```json
 {
     "UserId": "AROASLNZW0WHFC6E25IJJ:f4e80458-40e1-706c-50ef-53d6a3cbce44",
@@ -87,6 +94,14 @@ arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control_policy/p
 aws ec2 describe-vpcs --region ap-northeast-2 --query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}' --output table
 ```
 
+#### 명령어 한 부분씩 해설
+
+- **`aws ec2`** — EC2(가상 서버) 서비스를 선택한다. VPC는 EC2 서비스의 네트워크 기능에 속한다.
+- **`describe-vpcs`** — VPC(가상 사설 클라우드) 목록을 조회하는 읽기 전용 명령이다. VPC를 만들거나 삭제하지 않는다.
+- **`--region ap-northeast-2`** — 서울 리전만 조회한다.
+- **`--query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}'`** — 전체 JSON 응답에서 세 가지 정보만 추출한다. `VpcId`는 VPC 고유 ID, `IsDefault`는 기본 VPC 여부, `CidrBlock`은 VPC 내부 IP 주소 범위다. 중괄호 안의 `VpcId:VpcId` 형식은 `표에서 보일 열 이름:원래 속성 이름`이다.
+- **`--output table`** — 결과를 사람이 읽기 쉬운 표 형태로 출력한다.
+
 ```text
 VpcId                  Default  Cidr
 vpc-0ee5430fcae0981fa   True     172.31.0.0/16
@@ -101,6 +116,14 @@ vpc-0ee5430fcae0981fa   True     172.31.0.0/16
 aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa --query 'Subnets[].{SubnetId:SubnetId,AZ:AvailabilityZone,Cidr:CidrBlock,PublicIP:MapPublicIpOnLaunch}' --output table
 ```
 
+#### 명령어 한 부분씩 해설
+
+- **`aws ec2 describe-subnets`** — VPC 안의 서브넷(작은 네트워크 구역) 목록을 조회하는 읽기 전용 명령이다.
+- **`--region ap-northeast-2`** — 서울 리전을 지정한다.
+- **`--filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa`** — 필터 조건이다. 이 VPC에 속한 서브넷만 걸러낸다. 다른 VPC의 서브넷은 제외된다.
+- **`--query 'Subnets[].{SubnetId:SubnetId,AZ:AvailabilityZone,Cidr:CidrBlock,PublicIP:MapPublicIpOnLaunch}'`** — 네 가지 정보만 추출한다. `SubnetId`는 서브넷 고유 ID, `AvailabilityZone`은 물리적 데이터센터 위치(가용 영역), `CidrBlock`은 서브넷 IP 범위, `MapPublicIpOnLaunch`는 인스턴스 생성 시 공인 IP를 자동 할당하는지 여부다.
+- **`--output table`** — 결과를 표로 출력한다.
+
 조회된 서브넷 중 사용한 서브넷은 `subnet-06b64f44ae3afd3e99`이며 `PublicIP=True`였다. 퍼블릭 IP 자동 할당과 기본 VPC의 인터넷 경로를 이용하기 위해 이 서브넷을 선택했다.
 
 ### 명령어 상세 해설
@@ -114,6 +137,16 @@ aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vp
 ```bash
 aws ssm get-parameter --region ap-northeast-2 --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --query 'Parameter.Value' --output text
 ```
+
+#### 명령어 한 부분씩 해설
+
+- **`aws`** — AWS CLI(명령줄 도구) 프로그램을 실행한다.
+- **`ssm`** — AWS Systems Manager(시스템 매니저) 서비스를 선택한다. 여기서는 SSM의 Parameter Store(값을 저장해 두는 창고) 기능을 사용한다.
+- **`get-parameter`** — Parameter Store에 저장된 특정 파라미터(이름표가 붙은 값)를 읽어 오는 동작이다.
+- **`--region ap-northeast-2`** — 서울 리전을 지정한다. 리전마다 AMI ID가 다르므로 반드시 서울을 지정해야 서울용 AMI ID를 받을 수 있다.
+- **`--name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64`** — 읽을 파라미터의 경로(이름)다. 이것은 AWS가 직접 관리하는 공개 파라미터로, 항상 최신 Amazon Linux 2023 AMI의 ID를 담고 있다. 경로의 각 부분은: `/aws/service`는 AWS 관리 파라미터, `ami-amazon-linux-latest`는 최신 Amazon Linux AMI, `al2023-ami-kernel-default-x86_64`는 Amazon Linux 2023의 기본 커널 64비트 버전이다.
+- **`--query 'Parameter.Value'`** — 전체 JSON 응답에서 파라미터의 실제 값(`Value`)만 추출한다. 이 옵션이 없으면 파라미터의 이름, 유형, 버전 등도 함께 출력된다.
+- **`--output text`** — 결과를 따옴표 없는 텍스트 한 줄로 출력한다. AMI ID를 다른 명령에 복사하기 쉽게 하기 위해서다.
 
 ```text
 ami-0cf9372f49658108b
@@ -130,6 +163,32 @@ aws ec2 describe-key-pairs --region ap-northeast-2 --query 'KeyPairs[].KeyName' 
 aws ec2 create-key-pair --region ap-northeast-2 --key-name practice-key-seoul --query 'KeyMaterial' --output text > practice-key-seoul.pem
 chmod 400 practice-key-seoul.pem
 ```
+
+#### 세 명령 한 부분씩 해설
+
+**첫 번째: `aws ec2 describe-key-pairs`**
+
+- **`aws ec2`** — EC2 서비스를 선택한다.
+- **`describe-key-pairs`** — 서울 리전에 등록된 키 페어 목록을 읽는 조회 명령이다. 키를 만들거나 삭제하지 않는다.
+- **`--region ap-northeast-2`** — 서울 리전만 조회한다.
+- **`--query 'KeyPairs[].KeyName'`** — 전체 JSON에서 키 이름(`KeyName`)만 추출한다.
+- **`--output table`** — 결과를 표 형태로 출력한다. 데이터 행이 없으면 기존 키가 0개라는 뜻이다.
+
+**두 번째: `aws ec2 create-key-pair ... > practice-key-seoul.pem`**
+
+- **`create-key-pair`** — 새 키 페어를 만든다. AWS에 공개 키를 등록하고 개인 키를 돌려준다.
+- **`--key-name practice-key-seoul`** — 키 페어의 이름을 `practice-key-seoul`로 지정한다.
+- **`--query 'KeyMaterial'`** — 생성 결과에서 개인 키 내용만 추출한다. 개인 키는 이 한 번만 반환되며 다시 다운로드할 수 없다.
+- **`--output text`** — 개인 키를 따옴표 없는 텍스트로 출력한다.
+- **`> practice-key-seoul.pem`** — 셸의 출력 리다이렉션이다. 화면에 표시하는 대신 `practice-key-seoul.pem` 파일에 저장한다. 민감한 개인 키가 화면에 노출되지 않도록 하기 위해서다.
+
+**세 번째: `chmod 400 practice-key-seoul.pem`**
+
+- **`chmod`** — Linux 파일 권한을 변경하는 명령이다.
+- **`400`** — 권한 숫자다. 첫째 자리 `4`는 소유자에게 읽기 권한만 부여하고, 둘째·셋째 자리 `00`은 그룹과 다른 사용자에게 아무 권한도 주지 않는다. 즉 '나만 읽을 수 있고 쓰기·실행도 안 됨'이라는 뜻이다.
+- **`practice-key-seoul.pem`** — 권한을 바꿀 대상 파일이다.
+- 이 명령을 실행하는 이유: SSH는 개인 키 파일의 권한이 너무 넓으면 보안 위험으로 판단하여 `WARNING: UNPROTECTED PRIVATE KEY FILE!` 오류를 내며 접속을 거부한다.
+- 성공 시 출력이 없는 것이 정상이다.
 
 - 키 페어 이름: `practice-key-seoul`
 - 개인 키 보관 위치: CloudShell의 현재 작업 디렉터리 `practice-key-seoul.pem`
@@ -150,6 +209,17 @@ chmod 400 practice-key-seoul.pem
 aws ec2 create-security-group --region ap-northeast-2 --group-name 3-1-practice-sg --description "3-1 practice security group" --vpc-id vpc-0ee5430fcae0981fa --query 'GroupId' --output text
 ```
 
+#### 명령어 한 부분씩 해설
+
+- **`aws ec2`** — EC2 서비스를 선택한다.
+- **`create-security-group`** — 새 보안 그룹(가상 방화벽 규칙 묶음)을 만드는 명령이다.
+- **`--region ap-northeast-2`** — 서울 리전에 만든다.
+- **`--group-name 3-1-practice-sg`** — 보안 그룹의 이름을 `3-1-practice-sg`로 지정한다. 사람이 기억하기 쉬운 이름이다.
+- **`--description "3-1 practice security group"`** — 보안 그룹의 용도를 설명하는 문구다. AWS에서 필수 항목이며, 나중에 이 그룹이 무엇을 위해 만들어졌는지 확인할 때 사용한다.
+- **`--vpc-id vpc-0ee5430fcae0981fa`** — 보안 그룹이 소속될 VPC의 ID를 지정한다. 앞서 확인한 기본 VPC다.
+- **`--query 'GroupId'`** — 생성 결과 전체 JSON에서 보안 그룹 ID만 추출한다.
+- **`--output text`** — 따옴표 없는 텍스트 한 줄로 출력한다. 이후 명령에 이 ID를 복사해 쓰기 편하게 하기 위해서다.
+
 ```text
 sg-0ec692fe736f64810
 ```
@@ -161,6 +231,12 @@ sg-0ec692fe736f64810
 ```bash
 curl -s https://checkip.amazonaws.com
 ```
+
+#### 명령어 한 부분씩 해설
+
+- **`curl`** — 웹 주소(URL)에 HTTP 요청을 보내고 응답을 화면에 출력하는 프로그램이다. 웹 브라우저 없이 명령줄에서 웹 페이지를 확인할 수 있다.
+- **`-s`** — `silent`(조용히)의 약자다. 다운로드 진행률 표시(`% Total`, `% Received` 등)를 숨기고 결과만 출력한다.
+- **`https://checkip.amazonaws.com`** — AWS가 운영하는 공인 IP 확인 서비스의 주소다. 이 주소에 접속하면 접속자의 공인 IPv4 주소를 텍스트 한 줄로 돌려준다.
 
 ```text
 43.203.146.76
@@ -174,6 +250,32 @@ curl -s https://checkip.amazonaws.com
 GROUP_ID=$(aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-name,Values=3-1-practice-sg --query 'SecurityGroups[0].GroupId' --output text); aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 22 --cidr 43.203.146.76/32
 aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 80 --cidr 0.0.0.0/0
 ```
+
+#### 명령어 한 부분씩 해설
+
+**첫 번째 줄 앞부분: `GROUP_ID=$(...)`**
+
+- **`GROUP_ID=`** — 셸 변수를 만든다. `$(...)`(명령 치환) 안의 명령 실행 결과를 `GROUP_ID`라는 이름에 저장한다.
+- **`aws ec2 describe-security-groups`** — 보안 그룹 목록을 조회하는 명령이다.
+- **`--filters Name=group-name,Values=3-1-practice-sg`** — 보안 그룹 이름이 `3-1-practice-sg`인 것만 걸러낸다.
+- **`--query 'SecurityGroups[0].GroupId'`** — 첫 번째 결과의 보안 그룹 ID만 추출한다.
+- **`--output text`** — 따옴표 없는 텍스트로 출력한다. 변수에 깔끔한 값이 저장된다.
+- 이름으로 ID를 다시 조회하는 이유: `sg-0ec692fe736f64810`같은 긴 ID를 손으로 입력하면 오타가 날 수 있기 때문이다.
+
+**첫 번째 줄 뒷부분(세미콜론 뒤): SSH 규칙 추가**
+
+- **`;`** — 세미콜론은 앞 명령이 끝나면 바로 다음 명령을 실행한다.
+- **`aws ec2 authorize-security-group-ingress`** — 보안 그룹에 인바운드(외부→내부) 규칙을 추가하는 명령이다.
+- **`--group-id "$GROUP_ID"`** — 앞에서 변수에 저장한 보안 그룹 ID를 사용한다.
+- **`--protocol tcp`** — TCP(데이터를 빠짐 없이 전달하는 통신 규칙) 프로토콜을 지정한다.
+- **`--port 22`** — SSH(원격 접속) 포트 번호다.
+- **`--cidr 43.203.146.76/32`** — 접속을 허용할 IP 범위다. `/32`는 이 IP 하나만 허용한다는 뜻이다. 인터넷 전체에 SSH를 열면 누구나 접속을 시도할 수 있어 위험하다.
+
+**두 번째 줄: HTTP 규칙 추가**
+
+- **`authorize-security-group-ingress`** — 같은 인바운드 규칙 추가 명령이다.
+- **`--port 80`** — HTTP(웹) 포트 번호다.
+- **`--cidr 0.0.0.0/0`** — 모든 IPv4 주소를 뜻한다. 웹 페이지는 외부에서 확인해야 하므로 80번은 누구에게나 열었다.
 
 #### 인바운드 규칙 추가 명령 출력 해설
 
@@ -198,6 +300,30 @@ aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GR
 SUBNET_ID=$(aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa --query 'Subnets[0].SubnetId' --output text); aws ec2 run-instances --region ap-northeast-2 --image-id ami-0cf9372f49658108b --instance-type t3.micro --key-name practice-key-seoul --security-group-ids "$GROUP_ID" --subnet-id "$SUBNET_ID" --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=3-1-practice}]' --query 'Instances[0].InstanceId' --output text
 ```
 
+#### 명령어 한 부분씩 해설
+
+**앞부분: `SUBNET_ID=$(...)`**
+
+- **`SUBNET_ID=`** — 셸 변수를 만든다. 서브넷 ID를 저장한다.
+- **`aws ec2 describe-subnets`** — VPC 안의 서브넷 목록을 조회한다.
+- **`--filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa`** — 이 VPC에 속한 서브넷만 걸러낸다.
+- **`--query 'Subnets[0].SubnetId'`** — 첫 번째 서브넷의 ID만 추출한다.
+- **`--output text`** — 따옴표 없는 텍스트로 출력한다.
+
+**뒷부분(세미콜론 뒤): `aws ec2 run-instances` — EC2 인스턴스 생성**
+
+- **`run-instances`** — 실제로 EC2 가상 서버를 만드는 명령이다. 이 명령부터 비용이 발생할 수 있다.
+- **`--region ap-northeast-2`** — 서울 리전에 만든다.
+- **`--image-id ami-0cf9372f49658108b`** — 운영체제 이미지(AMI)를 지정한다. 앞서 SSM에서 조회한 최신 Amazon Linux 2023의 ID다.
+- **`--instance-type t3.micro`** — 서버 크기를 지정한다. `t3.micro`는 CPU 2개, 메모리 1GB의 실습·테스트용 소형 서버다.
+- **`--key-name practice-key-seoul`** — SSH 접속에 사용할 키 페어 이름이다. 앞서 만든 키와 일치해야 접속할 수 있다.
+- **`--security-group-ids "$GROUP_ID"`** — 적용할 보안 그룹(방화벽) ID다. 변수에 저장한 값을 사용한다.
+- **`--subnet-id "$SUBNET_ID"`** — 인스턴스를 배치할 서브넷(VPC 안의 작은 네트워크 구역)이다. 변수에 저장한 값을 사용한다.
+- **`--associate-public-ip-address`** — 인터넷에서 접속할 수 있는 공인 IPv4 주소를 자동으로 할당한다. 이 옵션이 없으면 외부에서 SSH나 HTTP로 접속할 수 없다.
+- **`--tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=3-1-practice}]'`** — 인스턴스에 `Name=3-1-practice`라는 이름표(태그)를 붙인다. AWS 콘솔에서 이 이름으로 인스턴스를 찾을 수 있다.
+- **`--query 'Instances[0].InstanceId'`** — 생성 결과에서 인스턴스 ID만 추출한다.
+- **`--output text`** — 따옴표 없는 텍스트 한 줄로 출력한다.
+
 ```text
 i-018b46be2cf1f9a9f
 ```
@@ -209,6 +335,14 @@ i-018b46be2cf1f9a9f
 ```bash
 aws ec2 describe-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'Reservations[0].Instances[0].{State:State.Name,PublicIP:PublicIpAddress,PrivateIP:PrivateIpAddress,Subnet:SubnetId}' --output table
 ```
+
+#### 명령어 한 부분씩 해설
+
+- **`aws ec2 describe-instances`** — EC2 인스턴스의 상태와 속성을 조회하는 명령이다. 인스턴스를 변경하거나 삭제하지 않는 읽기 전용 명령이다.
+- **`--region ap-northeast-2`** — 서울 리전을 지정한다.
+- **`--instance-ids i-018b46be2cf1f9a9f`** — 조회할 인스턴스의 ID를 지정한다. 앞서 `run-instances`로 생성한 인스턴스다.
+- **`--query 'Reservations[0].Instances[0].{State:State.Name,PublicIP:PublicIpAddress,PrivateIP:PrivateIpAddress,Subnet:SubnetId}'`** — 긴 JSON 응답에서 필요한 네 가지 정보만 추출하고 읽기 쉬운 열 이름을 붙인다. `State`는 실행 상태, `PublicIP`는 공인 IP, `PrivateIP`는 VPC 내부 IP, `Subnet`은 배치된 서브넷이다.
+- **`--output table`** — 결과를 사람이 읽기 쉬운 표 형태로 출력한다.
 
 첫 실행 결과:
 
@@ -242,6 +376,17 @@ PrivateIP    PublicIP       State    Subnet
 ssh -i practice-key-seoul.pem -o StrictHostKeyChecking=no ec2-user@13.125.101.34 'sudo dnf install -y nginx && sudo systemctl enable --now nginx && curl -I http://localhost'
 ```
 
+#### 명령어 한 부분씩 해설
+
+- **`ssh`** — Secure Shell, 인터넷을 통해 다른 컴퓨터에 암호화된 원격 접속을 하는 명령이다.
+- **`-i practice-key-seoul.pem`** — 접속 인증에 사용할 개인 키 파일을 지정한다. 앞서 만들고 `chmod 400`으로 보호한 파일이다.
+- **`-o StrictHostKeyChecking=no`** — 첫 접속 시 나오는 '이 서버를 신뢰하시겠습니까?' 질문을 자동으로 승인한다. 자동화 스크립트에서 수동 입력을 피하기 위해 사용한다.
+- **`ec2-user@13.125.101.34`** — 접속 대상이다. `ec2-user`는 Amazon Linux의 기본 사용자 이름이고, `13.125.101.34`는 EC2의 공인 IPv4 주소다.
+- **`'sudo dnf install -y nginx && sudo systemctl enable --now nginx && curl -I http://localhost'`** — 작은따옴표 안의 내용은 EC2 내부에서 실행될 세 명령이다. `&&`는 앞 명령이 성공해야 다음을 실행한다.
+  - **`sudo dnf install -y nginx`**: `sudo`는 관리자 권한으로 실행, `dnf`는 Amazon Linux의 패키지 설치 도구, `install`은 설치, `-y`는 확인 질문에 자동 동의, `nginx`는 설치할 웹 서버 프로그램 이름이다.
+  - **`sudo systemctl enable --now nginx`**: `systemctl`은 서비스 관리 명령, `enable`은 재부팅 시 자동 시작 등록, `--now`는 지금 바로 시작까지 함께 수행한다.
+  - **`curl -I http://localhost`**: `curl`로 HTTP 요청을 보내되, `-I`는 본문 없이 헤더(서버 정보·상태 코드)만 요청한다. `localhost`는 자기 자신(EC2 내부)을 가리킨다.
+
 ```text
 HTTP/1.1 200 OK
 Server: nginx/1.30.8
@@ -255,6 +400,12 @@ Server: nginx/1.30.8
 ```bash
 curl -I http://13.125.101.34
 ```
+
+#### 명령어 한 부분씩 해설
+
+- **`curl`** — 명령줄에서 웹 주소에 HTTP 요청을 보내는 프로그램이다.
+- **`-I`** — HTTP HEAD 요청을 보낸다. 웹 페이지 본문 대신 헤더(상태 코드, 서버 이름 등)만 돌려받는다. 서버가 정상 동작하는지 확인할 때 사용한다.
+- **`http://13.125.101.34`** — EC2 인스턴스의 공인 IPv4 주소다. 이번에는 `localhost`가 아니라 인터넷을 통해 외부에서 접속하는 것이다. 이 테스트가 성공해야 인터넷 게이트웨이, 라우팅, 보안 그룹 80번 포트, Nginx가 모두 정상이라고 확인할 수 있다.
 
 ```text
 HTTP/1.1 200 OK
@@ -283,6 +434,30 @@ aws ec2 start-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a
 aws ec2 wait instance-running --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
 ```
 
+#### 네 명령 한 부분씩 해설
+
+**1번: `aws ec2 stop-instances`**
+
+- **`stop-instances`** — EC2 인스턴스를 중지(전원 끄기)하는 명령이다. 삭제가 아니라 일시 정지이므로 인스턴스와 EBS 디스크 데이터는 보존된다.
+- **`--region ap-northeast-2`** — 서울 리전을 지정한다.
+- **`--instance-ids i-018b46be2cf1f9a9f`** — 중지할 인스턴스의 ID다.
+- **`--query 'StoppingInstances[0].CurrentState.Name'`** — 결과에서 현재 상태 이름만 추출한다. `stopping`이 출력되면 중지가 시작된 것이다.
+- **`--output text`** — 상태 이름만 텍스트 한 줄로 출력한다.
+
+**2번: `aws ec2 wait instance-stopped`**
+
+- **`wait instance-stopped`** — 인스턴스가 완전히 `stopped` 상태가 될 때까지 자동으로 기다리는 명령이다. 내부적으로 일정 간격으로 상태를 확인하며, 성공하면 아무 출력 없이 프롬프트가 돌아온다.
+- **`--instance-ids i-018b46be2cf1f9a9f`** — 기다릴 대상 인스턴스의 ID다.
+
+**3번: `aws ec2 start-instances`**
+
+- **`start-instances`** — 중지된 인스턴스를 다시 시작(전원 켜기)하는 명령이다.
+- **`--query 'StartingInstances[0].CurrentState.Name'`** — 현재 상태 이름을 추출한다. `pending`이 출력되면 시작이 진행 중이라는 뜻이다.
+
+**4번: `aws ec2 wait instance-running`**
+
+- **`wait instance-running`** — 인스턴스가 `running` 상태가 될 때까지 기다린다. 이 명령이 끝나야 SSH와 HTTP 접속이 가능하다.
+
 #### 보너스 과제 명령어 출력 해설
 
 이 네 명령은 순서대로 실행한다.
@@ -297,6 +472,12 @@ aws ec2 wait instance-running --region ap-northeast-2 --instance-ids i-018b46be2
 ```bash
 curl -I http://52.79.177.42
 ```
+
+#### 명령어 한 부분씩 해설
+
+- **`curl`** — 명령줄에서 웹 주소에 HTTP 요청을 보내는 프로그램이다.
+- **`-I`** — 본문 없이 HTTP 헤더(상태 코드, 서버 정보)만 요청한다.
+- **`http://52.79.177.42`** — 재시작 후 새로 할당된 공인 IPv4 주소다. 중지 전 주소 `13.125.101.34`와 다르다. 자동 할당 공인 IP는 중지 시 반환되고 재시작 시 새 주소가 부여되기 때문이다. 이 테스트로 IP가 바뀌어도 Nginx가 정상 동작하는지 확인한다.
 
 ```text
 HTTP/1.1 200 OK
@@ -320,6 +501,14 @@ Server: nginx/1.30.8
 aws cloudtrail describe-trails --region ap-northeast-2 --query 'trailList[].{Name:Name,HomeRegion:HomeRegion,LogFileValidation:LogFileValidationEnabled}' --output table
 ```
 
+#### 명령어 한 부분씩 해설
+
+- **`aws cloudtrail`** — CloudTrail 서비스를 선택한다. CloudTrail은 AWS 계정에서 누가 어떤 API를 호출했는지 기록하는 감사(audit) 서비스다.
+- **`describe-trails`** — 계정에 별도로 만들어 둔 트레일(로그 저장 설정) 목록을 조회한다. 트레일이 없어도 AWS 기본 이벤트 기록은 자동으로 남아 있다.
+- **`--region ap-northeast-2`** — 서울 리전을 지정한다.
+- **`--query 'trailList[].{Name:Name,HomeRegion:HomeRegion,LogFileValidation:LogFileValidationEnabled}'`** — 전체 JSON에서 트레일 이름, 홈 리전, 로그 파일 검증 활성화 여부만 추출한다.
+- **`--output table`** — 결과를 표로 출력한다. 데이터 행이 없으면 별도 트레일이 0개라는 뜻이다.
+
 별도 트레일 목록은 비어 있었다. 기본 이벤트 기록에서 다음을 확인했다.
 
 ```bash
@@ -328,6 +517,17 @@ aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes Attribu
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=StartInstances --max-results 5 --query 'Events[].{Time:EventTime,User:Username,Event:EventName}' --output table
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 50 --query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}' --output table
 ```
+
+#### 명령어 한 부분씩 해설 (네 명령 공통 구조)
+
+네 명령은 검색할 API 이름(`AttributeValue`)만 다르고 나머지 구조는 동일하다.
+
+- **`aws cloudtrail lookup-events`** — CloudTrail 기본 이벤트 기록에서 과거 API 호출을 검색하는 명령이다.
+- **`--region ap-northeast-2`** — 서울 리전의 이벤트를 검색한다.
+- **`--lookup-attributes AttributeKey=EventName,AttributeValue=RunInstances`** — 검색 조건이다. `AttributeKey=EventName`은 'API 이름으로 검색하겠다'는 뜻이고, `AttributeValue=RunInstances`는 검색할 API 이름이다. 각 명령에서 `RunInstances`(생성), `StopInstances`(중지), `StartInstances`(시작), `TerminateInstances`(종료)로 바꾸어 네 가지 수명주기 이벤트를 각각 검색했다.
+- **`--max-results 5`** — 최대 5건까지 조회한다(네 번째 명령은 `--max-results 50`으로 더 많이 조회한다).
+- **`--query 'Events[].{Time:EventTime,User:Username,Event:EventName}'`** — 전체 JSON에서 시각(`EventTime`), 호출자(`Username`), API 이름(`EventName`)만 추출하여 읽기 쉬운 열 이름을 붙인다. 네 번째 명령은 `Resources`(영향 받은 자원 목록)도 함께 추출한다.
+- **`--output table`** — 결과를 사람이 읽기 쉬운 표로 출력한다.
 
 #### CloudTrail 조회 출력 해설
 
@@ -365,6 +565,49 @@ rm practice-key-seoul.pem
 test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"
 aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
 ```
+
+#### 일곱 명령 한 부분씩 해설
+
+**1번: `aws ec2 terminate-instances`**
+
+- **`terminate-instances`** — EC2 인스턴스를 영구 종료(삭제)하는 명령이다. `stop-instances`(중지)와 달리 되돌릴 수 없다.
+- **`--instance-ids i-018b46be2cf1f9a9f`** — 종료할 인스턴스의 ID다.
+- **`--query 'TerminatingInstances[0].CurrentState.Name'`** — 현재 상태 이름만 추출한다. `shutting-down`이 출력되면 종료가 시작된 것이다.
+
+**2번: `aws ec2 wait instance-terminated`**
+
+- **`wait instance-terminated`** — 인스턴스가 완전히 `terminated` 상태가 될 때까지 자동으로 기다린다. 성공 시 출력이 없다.
+- 이 명령이 끝나야 인스턴스에 연결된 네트워크 인터페이스가 해제되어 보안 그룹을 삭제할 수 있다.
+
+**3번: `aws ec2 delete-security-group`**
+
+- **`delete-security-group`** — 보안 그룹을 삭제한다.
+- **`--group-id sg-0ec692fe736f64810`** — 삭제할 보안 그룹의 ID다. 인스턴스가 아직 연결되어 있으면 `DependencyViolation` 오류가 난다.
+
+**4번: `aws ec2 delete-key-pair`**
+
+- **`delete-key-pair`** — AWS에 등록된 키 페어(공개 키)를 삭제한다.
+- **`--key-name practice-key-seoul`** — 삭제할 키 페어의 이름이다. 이 명령은 AWS 서버의 공개 키만 삭제하며, CloudShell에 저장된 개인 키 파일은 별도로 삭제해야 한다.
+
+**5번: `rm practice-key-seoul.pem`**
+
+- **`rm`** — Linux에서 파일을 삭제하는 명령이다.
+- **`practice-key-seoul.pem`** — 삭제할 파일이다. `chmod 400`으로 쓰기 보호되어 있으므로 `rm`이 삭제 확인을 요청할 수 있다. `y`를 입력하면 삭제된다.
+
+**6번: `test -e practice-key-seoul.pem && echo "..." || echo "..."`**
+
+- **`test -e practice-key-seoul.pem`** — 파일이 존재하는지 검사한다. `-e`는 'exists'(존재)의 약자다.
+- **`&&`** — 앞 명령이 성공하면(파일이 있으면) 뒤 명령을 실행한다.
+- **`echo "파일이 남아 있습니다"`** — 파일이 아직 남아 있다는 경고 메시지를 출력한다.
+- **`||`** — 앞 명령이 실패하면(파일이 없으면) 뒤 명령을 실행한다.
+- **`echo "파일이 삭제되었습니다"`** — 파일이 완전히 삭제되었다는 확인 메시지를 출력한다.
+
+**7번: `aws ec2 describe-volumes`**
+
+- **`describe-volumes`** — EBS 볼륨(가상 하드 디스크) 목록을 조회한다.
+- **`--filters Name=status,Values=available`** — `available` 상태(어떤 인스턴스에도 연결되지 않은) 볼륨만 걸러낸다.
+- **`--query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}'`** — 볼륨 ID, 크기(GB), 상태만 추출한다.
+- **`--output table`** — 결과를 표로 출력한다. 데이터 행이 없으면 미연결 볼륨이 없는 것이다. 행이 있으면 불필요한 볼륨을 삭제하지 않으면 비용이 계속 발생할 수 있다.
 
 #### 정리 명령 출력 한 줄씩 해설
 
