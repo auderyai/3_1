@@ -29,6 +29,15 @@ CloudTrail 확인, 자원 정리 결과를 과제에서 지정한 Markdown 파�
 `-- README.md
 ```
 
+#### 디렉토리 구조 한 줄씩 해설
+
+- **`.`** — 현재 디렉토리(저장소의 최상위 폴더)를 나타내는 기호다. 이 점을 기준으로 아래에 있는 모든 파일과 폴더가 이 저장소에 포함된다.
+- **`|-- docs/`** — `docs`라는 하위 폴더다. 끝의 `/`(슬래시)는 파일이 아니라 폴더임을 뜻한다. 실습 상세 기록 문서 3개가 이 안에 들어 있다.
+- **`|   |-- cleanup-checklist.md`** — 자원 점검 및 정리 체크리스트. 실습에 사용한 AWS 자원 목록과 삭제 확인 결과를 기록한다.
+- **`|   |-- run-log.md`** — 실행 기록. EC2 생성부터 Nginx 설치, 보너스 과제, 정리까지 모든 명령어와 출력을 순서대로 기록한다.
+- **`` |   `-- troubleshooting.md ``** — 오류 및 조치 기록. 실습 중 발생한 오류 메시지와 해결 방법을 기록한다. `` ` ``은 해당 폴더의 마지막 항목임을 나타내는 트리 기호다.
+- **`` `-- README.md ``** — 저장소 최상위에 있는 현재 파일이다. GitHub에서 저장소를 열면 이 파일이 첫 화면으로 자동 표시된다.
+
 - [클라우드 자원 점검 및 정리 체크리스트](docs/cleanup-checklist.md)
 - [클라우드 인스턴스 및 AI(Artificial Intelligence) API(Application Programming Interface) 실행 기록](docs/run-log.md)
 - [오류 및 조치 기록](docs/troubleshooting.md)

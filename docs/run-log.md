@@ -47,7 +47,15 @@ aws sts get-caller-identity
 }
 ```
 
-`Account`는 새 계정 번호이고 `Arn`은 현재 프로젝트 역할 세션의 ARN이다. 이 출력은 작업 대상 계정과 역할을 확인하는 증거다.
+#### 출력 한 줄씩 해설
+
+- **`{`** — JSON 형식의 시작이다. AWS CLI가 `--output json`(기본값)으로 결과를 돌려줄 때 이 중괄호(`{}`)로 감싼다.
+- **`"UserId": "AROASLNZW0WHFC6E25IJJ:f4e80458-40e1-706c-50ef-53d6a3cbce44"`** — `AROASLNZW0WHFC6E25IJJ`는 IAM 역할의 고유 번호이고, 콜론(`:`) 뒤 `f4e80458-...`는 이 역할을 사용하는 현재 세션의 식별자다. 즉 '어떤 역할의 몇 번 세션인지'를 한 줄로 보여 준다.
+- **`"Account": "161987605390"`** — 현재 명령이 실행되는 AWS 계정 번호다. 이 숫자가 작업 대상 계정과 일치하는지 확인한다. 다른 번호가 나오면 잘못된 계정에 로그인한 것이다.
+- **`"Arn": "arn:aws:sts::161987605390:assumed-role/AccountFullAccessRole/f4e80458-..."`** — ARN 전체 주소다. `arn:aws:sts`는 STS 서비스, `161987605390`은 계정, `assumed-role`은 역할 전환(다른 역할을 빌려 쓰는 상태), `AccountFullAccessRole`은 역할 이름, 마지막은 세션 식별자다. 이 역할 이름으로 현재 권한 범위를 알 수 있다.
+- **`}`** — JSON 형식의 끝이다.
+
+이 출력은 작업 대상 계정과 역할을 확인하는 증거다.
 
 ### 명령어 상세 해설
 
@@ -61,6 +69,11 @@ aws sts get-caller-identity
 AccessDenied ... explicit deny in a service control policy
 arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control_policy/p-h5h1jq2z
 ```
+
+#### 오류 메시지 한 줄씩 해설
+
+- **`AccessDenied ... explicit deny in a service control policy`** — 첫 줄은 '접근 거부'를 알린다. `explicit deny`는 '명시적 거부'로, 허용 목록에 없어서가 아니라 정책이 직접 "이것은 차단한다"고 선언했다는 뜻이다. 일반적인 `AccessDenied`(IAM 권한 부족)와 달리, SCP에 의한 거부는 IAM 권한을 아무리 추가해도 해결되지 않는다.
+- **`arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control_policy/p-h5h1jq2z`** — 거부를 일으킨 SCP 정책의 ARN이다. `085293014868`은 조직 관리 계정 번호, `o-hzuy8iefpn`은 조직 ID, `service_control_policy`는 정책 유형, `p-h5h1jq2z`는 해당 정책의 고유 ID다. 이 ARN을 보고 관리 계정에서 어떤 정책을 수정해야 하는지 찾았다.
 
 관리 계정에서 `AdvancedModeRegionRestrictionSecurityControlPolicy`의 `RegionFloor` 허용 목록을 확인하고 `ap-northeast-2`를 추가했다. 이후 새 계정에 다시 로그인하자 서울 리전 CloudShell과 EC2 조회가 정상 동작했다.
 
@@ -78,6 +91,11 @@ aws ec2 describe-vpcs --region ap-northeast-2 --query 'Vpcs[].{VpcId:VpcId,Defau
 VpcId                  Default  Cidr
 vpc-0ee5430fcae0981fa   True     172.31.0.0/16
 ```
+
+#### VPC 조회 출력 한 줄씩 해설
+
+- **`VpcId                  Default  Cidr`** — 표의 머리글 행이다. `VpcId`는 VPC 고유 ID, `Default`는 AWS 기본 VPC인지 여부, `Cidr`는 VPC 내부 IP 주소 범위를 나타내는 열 이름이다.
+- **`vpc-0ee5430fcae0981fa   True     172.31.0.0/16`** — 데이터 행이다. `vpc-0ee5430fcae0981fa`는 이 VPC의 고유 식별자로, 이후 서브넷 조회와 보안 그룹 생성에 이 값을 사용한다. `True`는 AWS가 계정 생성 시 자동으로 만든 기본 VPC라는 뜻이다(기본 VPC는 인터넷 게이트웨이와 라우팅이 미리 설정되어 있어 초보자가 바로 사용할 수 있다). `172.31.0.0/16`은 이 VPC 안에서 쓸 수 있는 내부 IP 범위로, `172.31.0.0`부터 `172.31.255.255`까지 약 65,536개 주소를 포함한다.
 
 ```bash
 aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa --query 'Subnets[].{SubnetId:SubnetId,AZ:AvailabilityZone,Cidr:CidrBlock,PublicIP:MapPublicIpOnLaunch}' --output table
@@ -100,6 +118,10 @@ aws ssm get-parameter --region ap-northeast-2 --name /aws/service/ami-amazon-lin
 ```text
 ami-0cf9372f49658108b
 ```
+
+#### AMI 조회 출력 해설
+
+- **`ami-0cf9372f49658108b`** — 서울 리전에서 사용할 수 있는 최신 Amazon Linux 2023 운영체제 이미지의 고유 ID다. `ami-`로 시작하는 값은 AWS가 운영체제 복사본(AMI)에 붙이는 식별자이며, 리전마다 같은 운영체제라도 ID가 다르다. 이 값을 `run-instances`의 `--image-id`에 넣으면 이 운영체제가 설치된 서버가 만들어진다. 줄이 하나뿐인 이유는 `--query 'Parameter.Value' --output text`로 값만 추출했기 때문이다.
 
 최신 Amazon Linux 2023 AMI ID를 AWS 관리 파라미터에서 조회했다.
 
@@ -132,6 +154,10 @@ aws ec2 create-security-group --region ap-northeast-2 --group-name 3-1-practice-
 sg-0ec692fe736f64810
 ```
 
+#### 보안 그룹 생성 출력 해설
+
+- **`sg-0ec692fe736f64810`** — 새로 만들어진 보안 그룹의 고유 식별자다. `sg-`로 시작하는 값은 AWS가 보안 그룹(가상 방화벽)에 붙이는 ID이다. 이 ID는 이후 인바운드 규칙 추가(`authorize-security-group-ingress`), EC2 생성(`run-instances`), 보안 그룹 삭제(`delete-security-group`)에서 계속 사용한다. `--query 'GroupId' --output text`로 이 ID만 출력했다.
+
 ```bash
 curl -s https://checkip.amazonaws.com
 ```
@@ -140,10 +166,21 @@ curl -s https://checkip.amazonaws.com
 43.203.146.76
 ```
 
+#### 공인 IP 확인 출력 해설
+
+- **`43.203.146.76`** — 현재 CloudShell 세션이 인터넷에서 보이는 출발지 공인 IPv4 주소다. 이것은 EC2의 주소가 아니라 CloudShell(AWS가 제공하는 웹 기반 터미널)이 외부와 통신할 때 사용하는 주소다. 이 주소를 뒤에서 `/32`(단일 주소)와 함께 SSH 인바운드 규칙에 넣어, 이 CloudShell에서만 EC2에 SSH 접속할 수 있도록 제한한다.
+
 ```bash
 GROUP_ID=$(aws ec2 describe-security-groups --region ap-northeast-2 --filters Name=group-name,Values=3-1-practice-sg --query 'SecurityGroups[0].GroupId' --output text); aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 22 --cidr 43.203.146.76/32
 aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 80 --cidr 0.0.0.0/0
 ```
+
+#### 인바운드 규칙 추가 명령 출력 해설
+
+`authorize-security-group-ingress` 명령이 성공하면 추가된 규칙의 JSON이 출력되거나, `Return: true`가 표시된다. 오류 없이 프롬프트가 돌아오면 규칙이 정상적으로 추가된 것이다. 만약 보안 그룹 ID가 틀리면 `InvalidGroup.NotFound` 오류가, 같은 규칙이 이미 있으면 `InvalidPermission.Duplicate` 오류가 나타난다.
+
+- **첫 번째 규칙(포트 22)** — SSH 접속용이다. `--cidr 43.203.146.76/32`의 `/32`는 이 IP 하나만 허용한다는 뜻이다. 인터넷 전체에 SSH를 열면 누구나 접속을 시도할 수 있어 위험하므로, 현재 CloudShell 주소만 허용했다.
+- **두 번째 규칙(포트 80)** — 웹(HTTP) 확인용이다. `--cidr 0.0.0.0/0`의 `0.0.0.0/0`은 모든 IPv4 주소를 뜻한다. 웹 페이지는 외부에서 접속해 확인해야 하므로 80번은 공개했다.
 
 포트 22는 `/32`로 단일 주소만 허용했고, 포트 80은 외부 HTTP(HyperText Transfer Protocol) 확인을 위해 모든 IPv4(Internet Protocol version 4)에서 허용했다.
 
@@ -165,6 +202,10 @@ SUBNET_ID=$(aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-
 i-018b46be2cf1f9a9f
 ```
 
+#### EC2 생성 출력 해설
+
+- **`i-018b46be2cf1f9a9f`** — 새로 생성된 EC2 인스턴스(가상 서버)의 고유 식별자다. `i-`로 시작하는 값은 AWS가 EC2 인스턴스에 붙이는 ID이며, 이후 상태 확인(`describe-instances`), 중지(`stop-instances`), 시작(`start-instances`), 종료(`terminate-instances`), CloudTrail 감사 기록 조회에서 이 인스턴스를 가리키는 데 사용한다. `--query 'Instances[0].InstanceId' --output text`로 이 ID 한 줄만 출력했다.
+
 ```bash
 aws ec2 describe-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'Reservations[0].Instances[0].{State:State.Name,PublicIP:PublicIpAddress,PrivateIP:PrivateIpAddress,Subnet:SubnetId}' --output table
 ```
@@ -175,6 +216,19 @@ aws ec2 describe-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1
 PrivateIP    PublicIP       State    Subnet
 172.31.4.63  13.125.101.34  running  subnet-06b64f44ae3afd3e99
 ```
+
+#### 인스턴스 상태 출력 한 줄씩 해설
+
+- **`PrivateIP    PublicIP       State    Subnet`** — 표의 머리글 행이다. 각 열의 의미는 다음과 같다.
+  - `PrivateIP`: VPC 내부에서만 사용하는 사설 IP 주소. 인터넷에서는 이 주소로 접속할 수 없다.
+  - `PublicIP`: 인터넷에서 이 서버에 접속할 때 사용하는 공인 IPv4 주소.
+  - `State`: 인스턴스의 현재 상태. `pending`(시작 중) → `running`(실행 중) → `stopping`(중지 중) → `stopped`(중지됨) → `shutting-down`(종료 중) → `terminated`(영구 삭제됨) 순서로 변한다.
+  - `Subnet`: 인스턴스가 배치된 서브넷(VPC 안의 작은 네트워크 구역)의 ID.
+- **`172.31.4.63  13.125.101.34  running  subnet-06b64f44ae3afd3e99`** — 데이터 행이다.
+  - `172.31.4.63`은 VPC 내부 주소로, VPC의 `172.31.0.0/16` 범위 안에 있다. 이 주소는 인스턴스를 중지했다 다시 시작해도 바뀌지 않는다.
+  - `13.125.101.34`는 AWS가 자동 할당한 공인 IPv4 주소다. SSH 접속과 외부 HTTP 테스트에 이 주소를 사용한다. 단, 인스턴스를 중지하면 이 주소는 반환되고 재시작 시 새 주소가 할당된다.
+  - `running`은 서버가 정상적으로 실행 중이라는 뜻이다. 이 상태에서만 SSH 접속과 HTTP 요청이 가능하다.
+  - `subnet-06b64f44ae3afd3e99`는 앞서 `PublicIP=True`로 확인한 서브넷의 ID로, 이 서브넷에 배치되었기 때문에 공인 IP가 자동 할당되었다.
 
 ### 명령어 상세 해설
 
@@ -193,6 +247,11 @@ HTTP/1.1 200 OK
 Server: nginx/1.30.8
 ```
 
+#### 내부 HTTP 응답 한 줄씩 해설
+
+- **`HTTP/1.1 200 OK`** — HTTP 응답의 첫 줄(상태 줄)이다. `HTTP/1.1`은 사용된 HTTP 프로토콜 버전(1.1)이고, `200`은 상태 코드로 '요청이 성공했다'는 뜻이다. `OK`는 `200`의 영문 설명이다. 만약 서버가 꺼져 있거나 Nginx가 설치되지 않았으면 이 줄 대신 연결 오류(`Connection refused`)가 나온다. `404 Not Found`는 페이지가 없다는 뜻이고, `500 Internal Server Error`는 서버 내부 오류를 뜻한다.
+- **`Server: nginx/1.30.8`** — HTTP 헤더 중 하나로, 응답을 보낸 웹 서버 소프트웨어의 이름과 버전이다. `nginx`는 설치한 웹 서버 프로그램, `1.30.8`은 그 버전 번호다. 이 줄이 있으면 Nginx가 정상적으로 설치되어 요청을 처리하고 있다는 증거다.
+
 ```bash
 curl -I http://13.125.101.34
 ```
@@ -201,6 +260,11 @@ curl -I http://13.125.101.34
 HTTP/1.1 200 OK
 Server: nginx/1.30.8
 ```
+
+#### 외부 HTTP 응답 한 줄씩 해설
+
+- **`HTTP/1.1 200 OK`** — 내부 테스트와 같은 성공 응답이지만, 이번에는 CloudShell에서 인터넷을 통해 공인 IP `13.125.101.34`에 요청했다. 이 줄이 나온다는 것은 다음 네 가지가 모두 정상이라는 뜻이다: (1) EC2에 공인 IP가 할당되어 있고, (2) VPC 인터넷 게이트웨이가 작동하며, (3) 보안 그룹이 80번 포트를 허용하고 있고, (4) Nginx가 80번 포트에서 요청을 받고 있다.
+- **`Server: nginx/1.30.8`** — 외부에서도 Nginx가 응답을 처리했음을 확인하는 헤더다. 만약 보안 그룹에서 80번 포트가 막혀 있었다면 이 줄까지 도달하지 못하고 연결 시간 초과(`Connection timed out`) 오류가 발생했을 것이다.
 
 내부와 외부 모두 `200 OK`를 확인했다. 이는 Nginx, 퍼블릭 IP, 인터넷 경로, 보안 그룹 포트 80이 정상 작동했음을 뜻한다.
 
@@ -219,7 +283,16 @@ aws ec2 start-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a
 aws ec2 wait instance-running --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
 ```
 
-중지 후에는 `stopped`, 퍼블릭 IP `None`, 프라이빗 IP `172.31.4.63`이었다. 다시 시작한 뒤에는 `running`, 프라이빗 IP `172.31.4.63`, 퍼블릭 IP `52.79.177.42`였다.
+#### 보너스 과제 명령어 출력 해설
+
+이 네 명령은 순서대로 실행한다.
+
+1. **`stop-instances` 출력: `stopping`** — 인스턴스 중지가 시작되었다는 뜻이다. 즉시 꺼지는 것이 아니라 내부 운영체제 종료 절차를 거치므로 `stopping` 상태가 잠시 유지된다.
+2. **`wait instance-stopped` 출력: (없음)** — 출력이 없는 것이 정상이다. 인스턴스가 `stopped` 상태가 될 때까지 자동으로 기다리며, 성공하면 아무것도 출력하지 않고 셸 프롬프트가 돌아온다. 오류가 있으면 오류 메시지가 출력된다.
+3. **`start-instances` 출력: `pending`** — 인스턴스가 다시 시작되는 중이라는 뜻이다. 서버가 부팅되면 `running`으로 바뀐다.
+4. **`wait instance-running` 출력: (없음)** — 마찬가지로 출력이 없는 것이 정상이다. 인스턴스가 `running` 상태가 될 때까지 기다린다.
+
+중지 후 `describe-instances`로 확인한 결과는 `stopped`, 퍼블릭 IP `None`, 프라이빗 IP `172.31.4.63`이었다. 다시 시작한 뒤에는 `running`, 프라이빗 IP `172.31.4.63`, 퍼블릭 IP `52.79.177.42`였다.
 
 ```bash
 curl -I http://52.79.177.42
@@ -229,6 +302,11 @@ curl -I http://52.79.177.42
 HTTP/1.1 200 OK
 Server: nginx/1.30.8
 ```
+
+#### 재시작 후 HTTP 응답 한 줄씩 해설
+
+- **`HTTP/1.1 200 OK`** — 재시작 후 새 공인 IP `52.79.177.42`로 보낸 HTTP 요청이 성공했다는 뜻이다. 인스턴스를 중지했다 다시 시작해도 Nginx 서비스가 `systemctl enable`로 자동 시작되게 해 놓았으므로 웹 서버가 정상 작동한다.
+- **`Server: nginx/1.30.8`** — 중지 전과 같은 Nginx가 응답하고 있다. 인스턴스를 중지해도 EBS 디스크의 데이터(설치된 프로그램 포함)는 보존되기 때문에 Nginx가 다시 설치 없이 작동한다.
 
 프라이빗 IP와 인스턴스·EBS(Elastic Block Store, 가상 하드 디스크)는 남았고, 자동 할당 공인 IP는 중지 때 사라졌다가 재시작 때 새 주소로 바뀌었다.
 
@@ -251,7 +329,16 @@ aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes Attribu
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 50 --query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}' --output table
 ```
 
-`RunInstances`는 `2026-12-28T03:06:34+00:00`, `StopInstances`는 `2026-12-28T03:09:56+00:00`, `StartInstances`는 `2026-12-28T03:12:32+00:00`, `TerminateInstances`는 `2026-12-28T08:45:01+00:00`에 기록되었다. 사용자 표시는 모두 `f4e80458-40e1-706c-50ef-53d6a3cbce44`였다. `TerminateInstances`의 리소스는 `i-018b46be2cf1f9a9f` (`AWS::EC2::Instance`)였다. 종료 이벤트 조회 증빙 파일은 `codex-clipboard-35d0b7d9-e066-4995-b6ce-0f6d26ad500a.png`이다.
+#### CloudTrail 조회 출력 해설
+
+각 `lookup-events` 명령의 출력은 `--output table` 형식의 표이며, 열은 다음과 같다.
+
+- **`Time`(= `EventTime`)** — 해당 API가 호출된 시각이다. UTC(세계 표준시) 형식으로 기록된다. 한국 시간(KST)으로 변환하려면 9시간을 더한다. 예: `2026-12-28T03:06:34+00:00` UTC = `2026-12-28 12:06:34 KST`.
+- **`User`(= `Username`)** — API를 호출한 세션 식별자다. `f4e80458-40e1-706c-50ef-53d6a3cbce44`는 `AccountFullAccessRole`로 로그인한 세션을 가리킨다. 다른 사용자가 같은 인스턴스를 조작했다면 여기에 다른 값이 나타난다.
+- **`Event`(= `EventName`)** — 호출된 API 이름이다. `RunInstances`(생성), `StopInstances`(중지), `StartInstances`(시작), `TerminateInstances`(종료)가 각각의 인스턴스 수명주기 단계를 기록한다.
+- **`Resources`** — `TerminateInstances` 조회에만 포함한 열로, 종료된 자원의 유형(`AWS::EC2::Instance`)과 ID(`i-018b46be2cf1f9a9f`)를 표시한다. 이 정보로 올바른 인스턴스가 종료되었는지 확인한다.
+
+조회 결과: `RunInstances`는 `2026-12-28T03:06:34+00:00`, `StopInstances`는 `2026-12-28T03:09:56+00:00`, `StartInstances`는 `2026-12-28T03:12:32+00:00`, `TerminateInstances`는 `2026-12-28T08:45:01+00:00`에 기록되었다. 사용자 표시는 모두 `f4e80458-40e1-706c-50ef-53d6a3cbce44`였다. `TerminateInstances`의 리소스는 `i-018b46be2cf1f9a9f` (`AWS::EC2::Instance`)였다. 종료 이벤트 조회 증빙 파일은 `codex-clipboard-35d0b7d9-e066-4995-b6ce-0f6d26ad500a.png`이다.
 
 ### 명령어 상세 해설
 
@@ -279,7 +366,15 @@ test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "
 aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
 ```
 
-종료 요청은 `shutting-down`, 대기 명령은 출력 없이 성공, 보안 그룹과 키 페어는 `Return: true`, 개인 키 확인은 `파일이 삭제되었습니다`, 미연결 EBS 조회는 행 없음이었다.
+#### 정리 명령 출력 한 줄씩 해설
+
+1. **`terminate-instances` → `shutting-down`** — 인스턴스 영구 삭제가 시작되었다는 뜻이다. `stopping`(중지)과 달리 `shutting-down`은 되돌릴 수 없는 삭제 과정이다. 잠시 후 `terminated` 상태가 된다.
+2. **`wait instance-terminated` → (출력 없음)** — 인스턴스가 완전히 `terminated` 상태가 될 때까지 기다린다. 출력 없이 프롬프트가 돌아오면 성공이다. 이 명령이 끝나야 인스턴스에 연결된 네트워크 인터페이스가 해제되어 보안 그룹을 삭제할 수 있다.
+3. **`delete-security-group` → `Return: true`** — 보안 그룹 삭제가 성공했다는 뜻이다. `Return: true`는 AWS CLI가 삭제 API의 성공 응답을 표시한 것이다. 만약 아직 인스턴스가 연결되어 있으면 `DependencyViolation` 오류가 나온다.
+4. **`delete-key-pair` → `Return: true`** — AWS에 등록된 키 페어(공개 키) 삭제가 성공했다는 뜻이다. 이 명령은 AWS 서버의 공개 키 등록만 삭제하며, CloudShell에 저장된 개인 키 파일(`practice-key-seoul.pem`)은 별도로 삭제해야 한다.
+5. **`rm practice-key-seoul.pem` → (쓰기 보호 확인 후 삭제)** — `chmod 400`으로 읽기 전용이 된 파일이므로 `rm`이 삭제 확인을 요청한다. `y`를 입력하면 삭제된다.
+6. **`test -e ... && ... || ...` → `파일이 삭제되었습니다`** — `test -e`가 파일이 존재하지 않는다고 판단했으므로 `||` 뒤의 메시지가 출력되었다. 개인 키 파일이 완전히 제거되었음을 확인하는 안전 검증이다.
+7. **`describe-volumes --filters Name=status,Values=available` → (데이터 행 없음)** — 표의 헤더만 있고 데이터 행이 없다는 뜻이다. `available`은 인스턴스에 연결되지 않은 채 남아 있는 EBS 볼륨의 상태인데, 행이 없으므로 남은 미연결 볼륨이 없다. 만약 행이 있으면 해당 볼륨의 ID를 확인하고 불필요하면 수동으로 삭제해야 비용이 발생하지 않는다.
 
 ### 명령어 상세 해설
 

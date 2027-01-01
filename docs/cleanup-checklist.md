@@ -88,19 +88,50 @@ CloudTrail 조회 결과에서 종료 이벤트 시각은 `2026-12-28T08:45:01+0
 aws cloudtrail lookup-events --region ap-northeast-2 --lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances --max-results 50 --query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}' --output table
 ```
 
+#### 명령어 상세 설명
+
+- **`aws cloudtrail lookup-events`** — CloudTrail(AWS API 호출 감사 기록 서비스)에서 과거 이벤트를 검색하는 명령이다.
+- **`--region ap-northeast-2`** — 서울 리전의 기록만 조회한다.
+- **`--lookup-attributes AttributeKey=EventName,AttributeValue=TerminateInstances`** — 검색 필터다. `EventName`(API 이름)이 `TerminateInstances`(인스턴스 종료)인 기록만 찾는다.
+- **`--max-results 50`** — 최대 50건까지 결과를 가져온다.
+- **`--query 'Events[].{Time:EventTime,User:Username,Event:EventName,Resources:Resources}'`** — 전체 JSON에서 시각(`Time`), 호출자(`User`), API 이름(`Event`), 대상 자원(`Resources`)만 추출한다.
+- **`--output table`** — 사람이 읽기 쉬운 표 형태로 출력한다.
+
+#### 출력 해설
+
+출력은 표 형태이며, 각 행이 하나의 종료 이벤트를 나타낸다. `Time` 열의 값은 UTC(세계 표준시)이므로 한국 시간으로 바꾸려면 9시간을 더한다. `User` 열의 세션 식별자가 현재 실습 세션과 일치하는지, `Resources` 열의 인스턴스 ID가 `i-018b46be2cf1f9a9f`인지 대조하면 올바른 인스턴스가 종료되었음을 확인할 수 있다.
+
 ## 최종 정리 명령과 결과
 
 ```bash
 aws ec2 terminate-instances --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f --query 'TerminatingInstances[0].CurrentState.Name' --output text
 ```
 
-출력은 `shutting-down`이었다. 종료 요청이 접수된 상태라는 뜻이다.
+#### 명령어 상세 설명
+
+- **`aws ec2 terminate-instances`** — EC2 인스턴스를 영구 삭제하는 명령이다. `stop-instances`(중지)와 달리, 종료된 인스턴스는 복구할 수 없다.
+- **`--region ap-northeast-2`** — 서울 리전의 인스턴스를 대상으로 한다.
+- **`--instance-ids i-018b46be2cf1f9a9f`** — 삭제할 인스턴스의 고유 ID를 정확히 지정한다. 잘못된 ID를 넣으면 다른 서버가 삭제될 수 있으므로 반드시 확인한다.
+- **`--query 'TerminatingInstances[0].CurrentState.Name'`** — 전체 JSON 응답에서 종료 중인 인스턴스의 현재 상태 이름만 추출한다.
+- **`--output text`** — 결과를 따옴표 없이 텍스트 한 줄로 출력한다.
+
+#### 출력 해설
+
+- **`shutting-down`** — 인스턴스 종료가 시작되었다는 상태 값이다. AWS가 내부적으로 서버를 끄고 자원을 정리하는 과정이 진행 중이라는 뜻이다. 이 단계에서는 아직 완전히 삭제되지 않았으므로, 다음 `wait` 명령으로 완전 삭제를 기다려야 한다.
 
 ```bash
 aws ec2 wait instance-terminated --region ap-northeast-2 --instance-ids i-018b46be2cf1f9a9f
 ```
 
-출력 없이 프롬프트가 돌아왔다. 인스턴스가 `terminated` 상태가 될 때까지 기다리는 명령이므로 출력이 없는 것이 정상이다.
+#### 명령어 상세 설명
+
+- **`aws ec2 wait instance-terminated`** — 인스턴스가 `terminated`(완전 삭제) 상태가 될 때까지 자동으로 주기적으로 확인하며 기다리는 명령이다.
+- **`--region ap-northeast-2`** — 서울 리전을 지정한다.
+- **`--instance-ids i-018b46be2cf1f9a9f`** — 기다릴 인스턴스의 ID다.
+
+#### 출력 해설
+
+- **(출력 없음)** — 출력 없이 셸 프롬프트(`$`)가 돌아온 것이 정상 성공이다. 이 명령은 내부적으로 `describe-instances`를 반복 호출하며 상태가 `terminated`로 바뀌는 것을 확인한다. 완전 종료가 확인되면 아무것도 출력하지 않고 종료한다. 만약 타임아웃(보통 수 분)되면 오류 메시지가 나온다. 이 명령이 끝난 뒤에 보안 그룹을 삭제해야, 인스턴스가 아직 연결된 상태에서 삭제하려는 `DependencyViolation` 오류를 피할 수 있다.
 
 ```bash
 aws ec2 delete-security-group --region ap-northeast-2 --group-id sg-0ec692fe736f64810
@@ -110,9 +141,29 @@ test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "
 aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table
 ```
 
-- 보안 그룹과 키 페어 삭제 결과는 모두 `Return: true`였다.
-- 개인 키 확인 결과는 `파일이 삭제되었습니다`였다.
-- `available` EBS 볼륨 조회는 데이터 행이 없었다.
+#### 일괄 정리 명령 상세 설명과 출력 해설
+
+이 블록에는 다섯 명령이 순서대로 들어 있다.
+
+1. **`aws ec2 delete-security-group --region ap-northeast-2 --group-id sg-0ec692fe736f64810`**
+   - 실습용 보안 그룹(가상 방화벽)을 삭제하는 명령이다. `--group-id`에 정확한 ID를 넣어야 한다.
+   - **출력 `Return: true`** — 삭제가 성공했다는 뜻이다. 만약 인스턴스가 아직 연결되어 있으면 `DependencyViolation` 오류가 나온다.
+
+2. **`aws ec2 delete-key-pair --region ap-northeast-2 --key-name practice-key-seoul`**
+   - AWS에 등록된 키 페어(공개 키)를 삭제하는 명령이다. `--key-name`에 키 이름을 넣는다.
+   - **출력 `Return: true`** — 공개 키 등록 삭제가 성공했다는 뜻이다. 이 명령은 AWS 서버의 등록만 삭제하며, CloudShell에 저장된 개인 키 파일(`.pem`)은 별도로 삭제해야 한다.
+
+3. **`rm practice-key-seoul.pem`**
+   - CloudShell에 남아 있는 개인 키 파일을 삭제하는 Linux 명령이다. `chmod 400`으로 읽기 전용으로 설정했기 때문에 `rm: remove write-protected regular file?`이라는 확인 질문이 나올 수 있다. `y`를 입력하면 삭제된다.
+   - **출력** — 확인 질문에 `y`로 답하면 삭제 후 출력이 없다.
+
+4. **`test -e practice-key-seoul.pem && echo "파일이 남아 있습니다" || echo "파일이 삭제되었습니다"`**
+   - 파일이 실제로 삭제되었는지 검증하는 안전 확인 명령이다. `test -e`는 파일 존재 여부를 검사하고, `&&`는 파일이 있을 때, `||`는 없을 때 뒤의 메시지를 실행한다.
+   - **출력 `파일이 삭제되었습니다`** — `test -e`가 파일이 존재하지 않는다고 판단했기 때문에 `||` 뒤의 메시지가 출력되었다. 개인 키가 완전히 제거되었음을 확인하는 결과다.
+
+5. **`aws ec2 describe-volumes --region ap-northeast-2 --filters Name=status,Values=available --query 'Volumes[].{VolumeId:VolumeId,Size:Size,State:State}' --output table`**
+   - 인스턴스에 연결되지 않고 남아 있는 EBS 볼륨을 찾는 명령이다. `available`은 인스턴스에 연결되지 않은 볼륨의 상태이며, 이런 볼륨이 남아 있으면 저장 공간 비용이 계속 발생할 수 있다.
+   - **출력 (데이터 행 없음)** — 표의 헤더(`VolumeId`, `Size`, `State`)만 있고 데이터 행이 없다는 것은 미연결 볼륨이 하나도 없다는 뜻이다. 만약 행이 있으면 해당 볼륨의 `VolumeId`를 확인하고 `delete-volume` 명령으로 수동 삭제해야 한다.
 
 따라서 EC2, 실습용 보안 그룹, AWS 키 페어, CloudShell 개인 키 파일을 정리했고 남은 미연결 EBS 볼륨도 확인되지 않았다.
 
