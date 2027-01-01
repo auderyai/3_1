@@ -1,11 +1,39 @@
-# 클라우드 인스턴스 및 AI API 실행 기록
+# 클라우드 인스턴스 및 AI(Artificial Intelligence) API(Application Programming Interface) 실행 기록
 
-이 문서는 AWS 계정 `161987605390`의 서울 리전(`ap-northeast-2`)에서 수행한 3-1 실행 기록이다.
+이 문서는 AWS(Amazon Web Services) 계정 `161987605390`의 서울 리전(`ap-northeast-2`)에서 수행한 3-1 실행 기록이다.
 시드니 리전의 이전 보고서는 삭제 대상이므로 이 문서에는 서울 리전 결과만 기록한다.
+
+## 이 문서에 나오는 약어 설명
+
+이 문서에 등장하는 약어를 정리했다. 클라우드를 처음 접하는 사용자도 이해할 수 있도록 쉽게 풀어 설명한다.
+
+| 약어 | 원래 용어 | 쉬운 설명 |
+|---|---|---|
+| AI | Artificial Intelligence (인공지능) | 사람처럼 글을 읽고 쓰고 대화할 수 있도록 만든 컴퓨터 프로그램이다. 챗봇이나 번역기가 대표적인 예다. |
+| AMI | Amazon Machine Image (아마존 머신 이미지) | EC2 가상 서버를 만들 때 사용하는 운영체제 복사본이다. 새 컴퓨터를 살 때 미리 설치된 Windows나 macOS와 같은 역할이다. AMI를 선택하면 그 운영체제가 깔린 서버가 만들어진다. |
+| API | Application Programming Interface (응용 프로그램 인터페이스) | 프로그램끼리 정보를 주고받기 위한 약속된 창구다. 식당 카운터에서 메뉴판대로 주문하면 음식이 나오듯이, 정해진 형식으로 요청을 보내면 결과를 돌려준다. |
+| ARN | Amazon Resource Name (아마존 자원 이름) | AWS에 있는 모든 자원(서버, 사용자, 정책 등)에 붙는 고유 주소다. 예: `arn:aws:sts::161987605390:assumed-role/...`. 우편번호+상세주소처럼 자원 하나를 정확히 가리킨다. |
+| AWS | Amazon Web Services (아마존 웹 서비스) | 아마존이 운영하는 인터넷 기반 컴퓨팅 대여 서비스다. 서버, 저장 공간, 네트워크를 직접 사지 않아도 인터넷으로 빌려 쓸 수 있다. |
+| AZ | Availability Zone (가용 영역) | 같은 지역(리전) 안에서 물리적으로 떨어진 데이터센터 구역이다. 한쪽 건물이 고장 나도 다른 쪽이 계속 동작하도록 나눠 놓은 것이다. 서울 리전에도 여러 AZ가 있다. |
+| CIDR | Classless Inter-Domain Routing (무클래스 도메인간 라우팅) | IP 주소 범위를 짧게 쓰는 표기법이다. `172.31.0.0/16`은 약 6만 5천 개의 주소 묶음을 뜻한다. |
+| CLI | Command Line Interface (명령줄 인터페이스) | 마우스 대신 키보드로 글자 명령어를 입력하여 컴퓨터를 조작하는 방식이다. 검은 화면에 `aws ec2 ...`처럼 타이핑하는 것이 CLI다. AWS CLI는 AWS 서비스를 명령어로 조작하는 프로그램이다. |
+| EBS | Elastic Block Store (탄력적 블록 저장소) | EC2에 연결하는 가상 하드 디스크다. 컴퓨터의 SSD 역할을 하며, 서버를 꺼도 데이터가 남아 있다. |
+| EC2 | Elastic Compute Cloud (탄력적 컴퓨팅 클라우드) | AWS에서 빌려 쓰는 가상 컴퓨터(서버)다. 인터넷으로 서버를 만들고, 켜고, 끄고, 삭제할 수 있다. |
+| HTTP | HyperText Transfer Protocol (하이퍼텍스트 전송 규약) | 웹 브라우저와 웹 서버가 웹 페이지를 주고받을 때 쓰는 통신 규칙이다. `HTTP/1.1 200 OK`는 '요청이 정상 처리되었다'는 뜻이다. |
+| IAM | Identity and Access Management (신원 및 접근 관리) | AWS에서 '누가 무엇을 할 수 있는지' 설정하는 서비스다. 사용자마다 접근할 수 있는 서비스와 권한을 정한다. |
+| IP | Internet Protocol (인터넷 규약) | 인터넷에 연결된 모든 기기에 주소를 붙여 서로 찾아갈 수 있게 하는 규칙이다. 인터넷의 '우편 주소 체계'와 같다. |
+| IPv4 | Internet Protocol version 4 (인터넷 규약 버전 4) | 네 묶음 숫자의 인터넷 주소다. 예: `13.125.101.34`. 점으로 구분된 0~255 사이 숫자 네 개로 이루어진다. |
+| JSON | JavaScript Object Notation (자바스크립트 객체 표기법) | 데이터를 `{"이름": "값"}` 형태로 저장하고 전달하는 텍스트 형식이다. AWS 명령 결과가 이 형식으로 나올 때가 많다. 사람도 읽을 수 있고 프로그램도 쉽게 처리할 수 있다. |
+| SCP | Service Control Policy (서비스 제어 정책) | AWS Organizations에서 조직 전체에 적용하는 최상위 권한 제한 규칙이다. IAM 정책으로 허용해도 SCP가 막으면 실행되지 않는다. 회사 본사에서 내린 출입 금지 명령과 같다. |
+| SSH | Secure Shell (보안 셸) | 인터넷을 통해 다른 컴퓨터에 안전하게 원격 접속하는 방법이다. 모든 데이터가 암호화되어 전송되므로 도청되지 않는다. |
+| SSM | Systems Manager (시스템 매니저) | AWS에서 서버와 설정을 중앙에서 관리하는 서비스다. 여기서는 최신 운영체제 이미지(AMI)의 ID를 저장해 두는 창고(Parameter Store) 역할로 사용했다. |
+| STS | Security Token Service (보안 토큰 서비스) | AWS에서 '지금 누구로 로그인되어 있는지' 확인할 때 쓰는 서비스다. `aws sts get-caller-identity` 명령으로 현재 계정과 역할을 확인한다. |
+| TCP | Transmission Control Protocol (전송 제어 규약) | 인터넷에서 데이터를 빠짐 없이, 순서대로 전달하는 통신 규칙이다. 웹(포트 80), SSH(포트 22) 등의 서비스가 TCP 위에서 동작한다. 보안 그룹에서 `tcp/22`는 'SSH 접속을 허용한다'는 뜻이다. |
+| VPC | Virtual Private Cloud (가상 사설 클라우드) | AWS 안에 만드는 나만의 가상 네트워크 공간이다. 아파트 단지처럼 울타리 안에서 내 서버들만 서로 통신할 수 있게 구분해 놓은 것이다. |
 
 ## 1. 실습용 계정과 리전 확인
 
-AWS 콘솔에서 `auderyai-Team Identity Delegated Admin` 프로젝트의 새 계정에 로그인한 뒤 CloudShell을 서울 리전 탭으로 열었다.
+AWS 콘솔에서 `auderyai-Team Identity Delegated Admin` 프로젝트의 새 계정에 로그인한 뒤 CloudShell(웹 브라우저에서 바로 쓸 수 있는 AWS 명령어 입력 도구)을 서울 리전 탭으로 열었다.
 
 ```bash
 aws sts get-caller-identity
@@ -23,9 +51,9 @@ aws sts get-caller-identity
 
 ### 명령어 상세 해설
 
-`aws sts get-caller-identity`는 리소스를 만들기 전에 현재 AWS 로그인 신원을 확인하는 명령이다. `aws`는 AWS CLI, `sts`는 신원 토큰 서비스, `get-caller-identity`는 현재 호출자의 계정과 역할을 뜻한다. 이 명령을 먼저 입력한 이유는 여러 계정 중 잘못된 계정에서 EC2를 만들면 다른 계정에 자원이 생기기 때문이다. `Account`는 계정 번호, `UserId`는 역할 세션 식별자, `Arn`은 실제 호출 주체의 전체 주소다. 이번 결과에서 `161987605390`과 `AccountFullAccessRole`을 확인했으므로 올바른 새 계정에서 작업하고 있음을 알 수 있다. 이 명령은 조회만 하므로 자원을 만들거나 삭제하지 않는다.
+`aws sts get-caller-identity`는 리소스를 만들기 전에 현재 AWS 로그인 신원을 확인하는 명령이다. `aws`는 AWS CLI(Command Line Interface, 명령줄 인터페이스), `sts`는 STS(Security Token Service, 보안 토큰 서비스), `get-caller-identity`는 현재 호출자의 계정과 역할을 뜻한다. 이 명령을 먼저 입력한 이유는 여러 계정 중 잘못된 계정에서 EC2를 만들면 다른 계정에 자원이 생기기 때문이다. `Account`는 계정 번호, `UserId`는 역할 세션 식별자, `Arn`은 ARN(Amazon Resource Name, 아마존 자원 이름)으로 실제 호출 주체의 전체 주소다. 이번 결과에서 `161987605390`과 `AccountFullAccessRole`을 확인했으므로 올바른 새 계정에서 작업하고 있음을 알 수 있다. 이 명령은 조회만 하므로 자원을 만들거나 삭제하지 않는다.
 
-## 2. 조직 SCP 오류와 조치
+## 2. 조직 SCP(Service Control Policy) 오류와 조치
 
 처음에는 서울 리전의 CloudShell과 EC2 API가 조직 SCP에 의해 차단되었다.
 
@@ -38,9 +66,9 @@ arn:aws:organizations::085293014868:policy/o-hzuy8iefpn/service_control_policy/p
 
 ### 오류와 조치의 의미
 
-`explicit deny in a service control policy`는 단순히 IAM 정책이 부족하다는 뜻이 아니다. AWS Organizations의 SCP가 조직 전체에서 금지한 요청이라는 뜻이다. SCP는 IAM 권한이 충분해도 최종적으로 요청을 막을 수 있다. 오류의 정책 ARN에서 조직 관리 계정 `085293014868`과 정책 ID `p-h5h1jq2z`를 확인했다. 관리 계정에서 `aws:RequestedRegion` 허용 배열에 `ap-northeast-2`를 추가한 목적은 서울 리전 요청만 허용하는 것이었다. 정책을 바꾼 뒤 `aws sts get-caller-identity`와 EC2 조회를 다시 실행해 오류가 사라졌는지 검증했다.
+`explicit deny in a service control policy`는 단순히 IAM(Identity and Access Management) 정책이 부족하다는 뜻이 아니다. AWS Organizations의 SCP가 조직 전체에서 금지한 요청이라는 뜻이다. SCP는 IAM 권한이 충분해도 최종적으로 요청을 막을 수 있다. 오류의 정책 ARN에서 조직 관리 계정 `085293014868`과 정책 ID `p-h5h1jq2z`를 확인했다. 관리 계정에서 `aws:RequestedRegion` 허용 배열에 `ap-northeast-2`를 추가한 목적은 서울 리전 요청만 허용하는 것이었다. 정책을 바꾼 뒤 `aws sts get-caller-identity`와 EC2 조회를 다시 실행해 오류가 사라졌는지 검증했다.
 
-## 3. VPC와 서브넷 확인
+## 3. VPC(Virtual Private Cloud)와 서브넷 확인
 
 ```bash
 aws ec2 describe-vpcs --region ap-northeast-2 --query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}' --output table
@@ -59,11 +87,11 @@ aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vp
 
 ### 명령어 상세 해설
 
-`aws ec2 describe-vpcs`에서 `describe`는 AWS 자원을 읽는다는 뜻이고, `--region ap-northeast-2`는 서울만 조회하게 한다. `--query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}'`는 긴 JSON에서 VPC ID·기본 VPC 여부·주소 범위만 골라 새 표의 열로 이름을 붙인다. `--output table`은 사람이 읽기 쉬운 표 출력이다. `Default=True`는 AWS가 자동으로 만든 VPC라는 뜻이고 `172.31.0.0/16`은 내부에서 사용할 전체 IP 범위다.
+`aws ec2 describe-vpcs`에서 `describe`는 AWS 자원을 읽는다는 뜻이고(여기서 `ec2`는 EC2(Elastic Compute Cloud, 가상 서버) 서비스를 가리킨다), `--region ap-northeast-2`는 서울만 조회하게 한다. `--query 'Vpcs[].{VpcId:VpcId,Default:IsDefault,Cidr:CidrBlock}'`는 긴 JSON(JavaScript Object Notation, 데이터 교환용 텍스트 형식)에서 VPC ID·기본 VPC 여부·주소 범위만 골라 새 표의 열로 이름을 붙인다. `--output table`은 사람이 읽기 쉬운 표 출력이다. `Default=True`는 AWS가 자동으로 만든 VPC라는 뜻이고 `172.31.0.0/16`은 내부에서 사용할 전체 IP 범위다.
 
-`aws ec2 describe-subnets`는 VPC보다 작은 네트워크 구역인 서브넷을 확인한다. `--filters Name=vpc-id,Values=...`는 지정한 VPC에 속한 서브넷만 남긴다. `AvailabilityZone`은 실제 장애 분리 위치, `CidrBlock`은 서브넷 주소 범위, `MapPublicIpOnLaunch`는 인스턴스 생성 시 공인 IP를 자동 할당하는 설정이다. `PublicIP=True`인 서브넷을 선택한 이유는 외부에서 Nginx에 접속해야 했기 때문이다.
+`aws ec2 describe-subnets`는 VPC보다 작은 네트워크 구역인 서브넷을 확인한다. `--filters Name=vpc-id,Values=...`는 지정한 VPC에 속한 서브넷만 남긴다. `AvailabilityZone`은 AZ(Availability Zone, 가용 영역)로 실제 장애 분리 위치, `CidrBlock`은 CIDR(Classless Inter-Domain Routing) 표기법으로 쓴 서브넷 주소 범위, `MapPublicIpOnLaunch`는 인스턴스 생성 시 공인 IP(Internet Protocol, 인터넷 주소)를 자동 할당하는 설정이다. `PublicIP=True`인 서브넷을 선택한 이유는 외부에서 Nginx에 접속해야 했기 때문이다.
 
-## 4. AMI와 키 페어
+## 4. AMI(Amazon Machine Image)와 키 페어
 
 ```bash
 aws ssm get-parameter --region ap-northeast-2 --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --query 'Parameter.Value' --output text
@@ -90,11 +118,11 @@ chmod 400 practice-key-seoul.pem
 
 ### 명령어 상세 해설
 
-`aws ssm get-parameter`는 AWS Systems Manager Parameter Store에서 값을 읽는다. 여기서는 AWS가 관리하는 `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64` 경로에서 서울용 최신 Amazon Linux 2023 AMI ID를 가져왔다. `--query 'Parameter.Value'`는 파라미터의 값만 골라 `ami-0cf9372f49658108b`만 출력하게 한다. AMI는 운영체제 디스크의 원본이므로 정확한 ID가 필요하다.
+`aws ssm get-parameter`에서 `ssm`은 SSM(Systems Manager, 시스템 매니저)을 가리키며, AWS SSM Parameter Store에서 값을 읽는다. 여기서는 AWS가 관리하는 `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64` 경로에서 서울용 최신 Amazon Linux 2023 AMI ID를 가져왔다. `--query 'Parameter.Value'`는 파라미터의 값만 골라 `ami-0cf9372f49658108b`만 출력하게 한다. AMI는 운영체제 디스크의 원본이므로 정확한 ID가 필요하다.
 
 `aws ec2 describe-key-pairs`는 서울 리전에 기존 키 이름이 있는지 먼저 확인한다. 결과가 비어 있으면 오류가 아니라 기존 키가 없다는 뜻이다. `aws ec2 create-key-pair`는 공개 키를 AWS에 등록하고 개인 키 내용(`KeyMaterial`)을 생성 직후 한 번만 반환한다. `> practice-key-seoul.pem`은 그 민감한 내용을 화면에 표시하지 않고 파일로 저장하는 셸 문법이다. `chmod 400`은 파일 소유자만 읽도록 제한한다. 개인 키 권한이 넓으면 SSH가 `UNPROTECTED PRIVATE KEY FILE` 오류로 접속을 거부할 수 있으므로 반드시 실행한다.
 
-## 5. 보안 그룹과 SSH 출처
+## 5. 보안 그룹과 SSH(Secure Shell) 출처
 
 ```bash
 aws ec2 create-security-group --region ap-northeast-2 --group-name 3-1-practice-sg --description "3-1 practice security group" --vpc-id vpc-0ee5430fcae0981fa --query 'GroupId' --output text
@@ -117,7 +145,7 @@ GROUP_ID=$(aws ec2 describe-security-groups --region ap-northeast-2 --filters Na
 aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GROUP_ID" --protocol tcp --port 80 --cidr 0.0.0.0/0
 ```
 
-포트 22는 `/32`로 단일 주소만 허용했고, 포트 80은 외부 HTTP 확인을 위해 모든 IPv4에서 허용했다.
+포트 22는 `/32`로 단일 주소만 허용했고, 포트 80은 외부 HTTP(HyperText Transfer Protocol) 확인을 위해 모든 IPv4(Internet Protocol version 4)에서 허용했다.
 
 ### 명령어 상세 해설
 
@@ -125,9 +153,9 @@ aws ec2 authorize-security-group-ingress --region ap-northeast-2 --group-id "$GR
 
 `curl -s https://checkip.amazonaws.com`에서 `curl`은 웹 주소에 HTTP 요청을 보내고, `-s`는 진행 표시를 숨긴다. 출력 `43.203.146.76`은 EC2 주소가 아니라 현재 CloudShell이 인터넷에서 보이는 출발지 주소다. 이 주소를 SSH 규칙에 사용했다.
 
-`GROUP_ID=$(...)`는 괄호 안 명령의 출력을 `GROUP_ID`라는 셸 변수에 저장한다. 이름으로 ID를 다시 조회한 이유는 긴 보안 그룹 ID를 손으로 입력하다가 오타를 내지 않기 위해서다. `authorize-security-group-ingress`는 외부에서 들어오는 규칙을 추가한다. `--protocol tcp --port 22`는 SSH, `--cidr 43.203.146.76/32`는 그 주소 하나만 허용한다. 두 번째 규칙의 `--port 80 --cidr 0.0.0.0/0`은 웹 접속 확인을 위해 모든 IPv4에 HTTP를 공개한다.
+`GROUP_ID=$(...)`는 괄호 안 명령의 출력을 `GROUP_ID`라는 셸 변수에 저장한다. 이름으로 ID를 다시 조회한 이유는 긴 보안 그룹 ID를 손으로 입력하다가 오타를 내지 않기 위해서다. `authorize-security-group-ingress`는 외부에서 들어오는 규칙을 추가한다. `--protocol tcp`에서 TCP(Transmission Control Protocol)는 데이터를 빠짐 없이 전달하는 통신 규칙이며, `--port 22`는 SSH, `--cidr 43.203.146.76/32`는 그 주소 하나만 허용한다. 두 번째 규칙의 `--port 80 --cidr 0.0.0.0/0`은 웹 접속 확인을 위해 모든 IPv4에 HTTP를 공개한다.
 
-## 6. EC2 생성과 SSH 접속
+## 6. EC2(Elastic Compute Cloud) 생성과 SSH 접속
 
 ```bash
 SUBNET_ID=$(aws ec2 describe-subnets --region ap-northeast-2 --filters Name=vpc-id,Values=vpc-0ee5430fcae0981fa --query 'Subnets[0].SubnetId' --output text); aws ec2 run-instances --region ap-northeast-2 --image-id ami-0cf9372f49658108b --instance-type t3.micro --key-name practice-key-seoul --security-group-ids "$GROUP_ID" --subnet-id "$SUBNET_ID" --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=3-1-practice}]' --query 'Instances[0].InstanceId' --output text
@@ -154,7 +182,7 @@ PrivateIP    PublicIP       State    Subnet
 
 `describe-instances`는 만든 뒤 상태를 검증하는 조회 명령이다. `State=running`이어야 서버가 켜진 것이고, `PublicIP`는 인터넷 접속 주소, `PrivateIP`는 VPC 내부 주소, `Subnet`은 배치 위치다. 결과의 `13.125.101.34`는 이후 SSH와 첫 HTTP 테스트에 사용했다.
 
-## 7. Nginx 설치와 HTTP 응답
+## 7. Nginx 설치와 HTTP(HyperText Transfer Protocol) 응답
 
 ```bash
 ssh -i practice-key-seoul.pem -o StrictHostKeyChecking=no ec2-user@13.125.101.34 'sudo dnf install -y nginx && sudo systemctl enable --now nginx && curl -I http://localhost'
@@ -202,7 +230,7 @@ HTTP/1.1 200 OK
 Server: nginx/1.30.8
 ```
 
-프라이빗 IP와 인스턴스·EBS는 남았고, 자동 할당 공인 IP는 중지 때 사라졌다가 재시작 때 새 주소로 바뀌었다.
+프라이빗 IP와 인스턴스·EBS(Elastic Block Store, 가상 하드 디스크)는 남았고, 자동 할당 공인 IP는 중지 때 사라졌다가 재시작 때 새 주소로 바뀌었다.
 
 ### 명령어 상세 해설
 
@@ -317,7 +345,7 @@ chmod 400 practice-key-seoul.pem
 aws ec2 create-security-group --region ap-northeast-2 --group-name 3-1-practice-sg --description "3-1 practice security group" --vpc-id vpc-0ee5430fcae0981fa --query 'GroupId' --output text
 ```
 
-지정한 VPC에 실습 전용 보안 그룹을 만든다. `--group-name`은 사람이 읽는 이름, `--description`은 용도 설명, `--vpc-id`는 그룹이 속할 VPC다. 결과의 `sg-...` 값은 이후 규칙 추가와 삭제에 사용하는 실제 식별자다.
+지정한 VPC에 실습 전용 보안 그룹을 만든다. `--group-name`은 사람이 읽는 이름, `--description`은 용도 설명, `--vpc-id`는 그룹이 속할 VPC다. 결과의 `sg-...` 값은 이후 규칙 추가와 삭제에 사용하는 실제 식별자(ID, Identifier)다.
 
 ```bash
 curl -s https://checkip.amazonaws.com
